@@ -122,6 +122,14 @@ public class AccountTransaction {
         return price;
     }
 
+    public String getStockCode() {
+        return stockCode;
+    }
+
+    public String getStockName() {
+        return stockName;
+    }
+
     public Long getQuantity() {
         return quantity;
     }

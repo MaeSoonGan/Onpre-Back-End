@@ -84,6 +84,22 @@ public class AccountBalance {
         return totalAsset;
     }
 
+    public Long getRealizedPnl() {
+        return realizedPnl;
+    }
+
+    public Long getUnrealizedPnl() {
+        return unrealizedPnl;
+    }
+
+    public Long getProfitAmount() {
+        return profitAmount;
+    }
+
+    public BigDecimal getProfitRate() {
+        return profitRate;
+    }
+
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
     }
