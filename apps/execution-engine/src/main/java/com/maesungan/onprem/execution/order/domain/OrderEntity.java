@@ -246,6 +246,35 @@ public class OrderEntity {
         this.updatedAt = requestedAt;
     }
 
+    public void execute(Long executionQuantity, LocalDateTime executedAt) {
+        validatePendingOrder("execute");
+        if (executionQuantity == null || executionQuantity <= 0) {
+            throw new IllegalArgumentException("executionQuantity must be positive.");
+        }
+        if (executionQuantity > this.remainingQuantity) {
+            throw new IllegalArgumentException("executionQuantity must not exceed remainingQuantity.");
+        }
+
+        this.executedQuantity += executionQuantity;
+        this.remainingQuantity -= executionQuantity;
+        this.status = this.remainingQuantity == 0L ? OrderStatus.FILLED : OrderStatus.PARTIALLY_FILLED;
+        this.updatedAt = executedAt;
+    }
+
+    public void reject(String rejectReason, LocalDateTime rejectedAt) {
+        if (this.status.isTerminal()) {
+            throw new IllegalStateException("Cannot reject terminal order. orderId=" + this.orderId);
+        }
+        if (this.executedQuantity > 0) {
+            throw new IllegalStateException("Cannot reject executed order. orderId=" + this.orderId);
+        }
+
+        this.remainingQuantity = 0L;
+        this.status = OrderStatus.REJECTED;
+        this.rejectReason = rejectReason;
+        this.updatedAt = rejectedAt;
+    }
+
     private void modifyQuantity(Long newQuantity) {
         if (newQuantity <= this.executedQuantity) {
             throw new IllegalArgumentException("newQuantity must be greater than executedQuantity.");
