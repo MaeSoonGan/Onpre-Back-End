@@ -2,11 +2,16 @@ server:
   port: ${EXECUTION_ENGINE_PORT:8081}
 
 spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../../.env[.properties]
+
   application:
     name: execution-engine
 
   datasource:
-    url: ${EXECUTION_DB_URL:jdbc:mysql://localhost:3306/fisa_onprem_ledger?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    url: ${EXECUTION_DB_URL:jdbc:mysql://localhost:3306/onprem_ledger?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
     username: ${EXECUTION_DB_USERNAME:root}
     password: ${EXECUTION_DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -29,3 +34,7 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       auto-offset-reset: earliest
+
+service:
+  auth:
+    token: ${SERVICE_AUTH_TOKEN:}
