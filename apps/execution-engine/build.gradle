@@ -21,3 +21,15 @@ dependencies {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+tasks.withType(Test).configureEach {
+    [
+            'execution.real-infra-test',
+            'execution.manual-infra-test',
+            'execution.manual-test-order-id'
+    ].each { propertyName ->
+        if (System.getProperty(propertyName) != null) {
+            systemProperty propertyName, System.getProperty(propertyName)
+        }
+    }
+}

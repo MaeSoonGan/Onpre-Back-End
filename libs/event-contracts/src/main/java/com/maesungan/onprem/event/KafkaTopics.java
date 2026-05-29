@@ -1,0 +1,12 @@
+package com.maesungan.onprem.event;
+
+public final class KafkaTopics {
+
+    public static final String ORDER_REQUEST = "order.request";
+    public static final String ORDER_MODIFY = "order.modify";
+    public static final String ORDER_CANCEL = "order.cancel";
+    public static final String EXECUTION_RESULT = "execution.result";
+
+    private KafkaTopics() {
+    }
+}

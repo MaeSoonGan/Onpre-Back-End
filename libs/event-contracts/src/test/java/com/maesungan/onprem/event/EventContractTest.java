@@ -1,0 +1,107 @@
+package com.maesungan.onprem.event;
+
+import com.maesungan.onprem.event.execution.ExecutionResultEvent;
+import com.maesungan.onprem.event.order.ModifyType;
+import com.maesungan.onprem.event.order.OrderCancelEvent;
+import com.maesungan.onprem.event.order.OrderModifyEvent;
+import com.maesungan.onprem.event.order.OrderRequestEvent;
+import com.maesungan.onprem.event.order.OrderStatus;
+import com.maesungan.onprem.event.order.OrderType;
+import com.maesungan.onprem.event.order.PriceType;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.RecordComponent;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class EventContractTest {
+
+    @Test
+    void topicNamesMatchKafkaContract() {
+        assertThat(KafkaTopics.ORDER_REQUEST).isEqualTo("order.request");
+        assertThat(KafkaTopics.ORDER_MODIFY).isEqualTo("order.modify");
+        assertThat(KafkaTopics.ORDER_CANCEL).isEqualTo("order.cancel");
+        assertThat(KafkaTopics.EXECUTION_RESULT).isEqualTo("execution.result");
+    }
+
+    @Test
+    void orderRequestFieldsMatchContract() {
+        assertRecordFields(OrderRequestEvent.class,
+                "orderId",
+                "accountId",
+                "stockCode",
+                "stockName",
+                "orderType",
+                "priceType",
+                "orderPrice",
+                "orderQuantity",
+                "requestedAt");
+
+        OrderRequestEvent event = new OrderRequestEvent(
+                5001L,
+                1001L,
+                "005930",
+                "삼성전자",
+                OrderType.BUY,
+                PriceType.LIMIT,
+                72000L,
+                10L,
+                LocalDateTime.of(2026, 5, 28, 10, 15, 30));
+
+        assertThat(event.orderType()).isEqualTo(OrderType.BUY);
+        assertThat(event.priceType()).isEqualTo(PriceType.LIMIT);
+    }
+
+    @Test
+    void orderModifyFieldsMatchContract() {
+        assertRecordFields(OrderModifyEvent.class,
+                "orderId",
+                "accountId",
+                "modifyType",
+                "newPrice",
+                "newQuantity",
+                "requestedAt");
+
+        assertThat(ModifyType.values()).containsExactly(ModifyType.PRICE, ModifyType.QUANTITY, ModifyType.BOTH);
+    }
+
+    @Test
+    void orderCancelFieldsMatchContract() {
+        assertRecordFields(OrderCancelEvent.class,
+                "orderId",
+                "accountId",
+                "requestedAt");
+    }
+
+    @Test
+    void executionResultFieldsMatchContract() {
+        assertRecordFields(ExecutionResultEvent.class,
+                "executionId",
+                "orderId",
+                "accountId",
+                "stockCode",
+                "stockName",
+                "orderType",
+                "executedPrice",
+                "executedQuantity",
+                "executedAmount",
+                "remainQuantity",
+                "orderStatus",
+                "executedAt");
+
+        assertThat(OrderStatus.values()).containsExactly(
+                OrderStatus.ACCEPTED,
+                OrderStatus.FILLED,
+                OrderStatus.PARTIAL_FILLED,
+                OrderStatus.CANCELED,
+                OrderStatus.REJECTED);
+    }
+
+    private static void assertRecordFields(Class<? extends Record> recordClass, String... expectedFields) {
+        assertThat(Arrays.stream(recordClass.getRecordComponents())
+                .map(RecordComponent::getName))
+                .containsExactly(expectedFields);
+    }
+}

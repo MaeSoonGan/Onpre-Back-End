@@ -25,15 +25,23 @@ spring:
     open-in-view: false
 
   kafka:
-    bootstrap-servers: 10.4.10.33:9092
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    listener:
+      auto-startup: ${EXECUTION_KAFKA_LISTENER_AUTO_STARTUP:false}
+      ack-mode: record
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
     consumer:
-      group-id: maesoongan-group
+      group-id: ${EXECUTION_KAFKA_CONSUMER_GROUP_ID:maesoongan-group}
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       auto-offset-reset: earliest
+      properties:
+        spring.json.trusted.packages: com.maesungan.onprem.event.*
+        spring.json.use.type.headers: false
 
 service:
   auth:
