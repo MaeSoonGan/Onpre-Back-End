@@ -46,3 +46,27 @@ spring:
 service:
   auth:
     token: ${SERVICE_AUTH_TOKEN:}
+
+execution:
+  market:
+    zone-id: ${EXECUTION_MARKET_ZONE_ID:Asia/Seoul}
+    realtime:
+      enabled: ${MARKET_REALTIME_ENABLED:false}
+      base-url: ${MARKET_REALTIME_BASE_URL:}
+      connect-timeout: ${MARKET_REALTIME_CONNECT_TIMEOUT:3s}
+      read-timeout: ${MARKET_REALTIME_READ_TIMEOUT:3s}
+    order-accept-hours:
+      start: ${EXECUTION_ORDER_ACCEPT_START:08:30}
+      end: ${EXECUTION_ORDER_ACCEPT_END:15:30}
+    trading-hours:
+      start: ${EXECUTION_TRADING_START:09:00}
+      end: ${EXECUTION_TRADING_END:15:30}
+    holidays: ${EXECUTION_MARKET_HOLIDAYS:}
+  matching:
+    scheduler:
+      enabled: ${EXECUTION_MATCHING_SCHEDULER_ENABLED:false}
+      fixed-delay-ms: ${EXECUTION_MATCHING_FIXED_DELAY_MS:1000}
+  auto-cancel:
+    scheduler:
+      enabled: ${EXECUTION_AUTO_CANCEL_SCHEDULER_ENABLED:false}
+      cron: ${EXECUTION_AUTO_CANCEL_CRON:0 30 15 * * MON-FRI}

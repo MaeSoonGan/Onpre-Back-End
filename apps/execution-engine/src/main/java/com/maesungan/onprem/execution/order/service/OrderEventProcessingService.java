@@ -3,6 +3,8 @@ package com.maesungan.onprem.execution.order.service;
 import com.maesungan.onprem.event.order.OrderCancelEvent;
 import com.maesungan.onprem.event.order.OrderModifyEvent;
 import com.maesungan.onprem.event.order.OrderRequestEvent;
+import com.maesungan.onprem.execution.execution.service.OrderExecutionService;
+import com.maesungan.onprem.execution.market.MarketTimeService;
 import com.maesungan.onprem.execution.order.domain.OrderEntity;
 import com.maesungan.onprem.execution.order.domain.OrderType;
 import com.maesungan.onprem.execution.order.domain.PriceType;
@@ -17,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
+
 @Service
 @Transactional
 public class OrderEventProcessingService {
@@ -26,15 +30,21 @@ public class OrderEventProcessingService {
     private final OrderRepository orderRepository;
     private final AccountReferenceRepository accountReferenceRepository;
     private final StockReferenceRepository stockReferenceRepository;
+    private final OrderExecutionService orderExecutionService;
+    private final MarketTimeService marketTimeService;
 
     public OrderEventProcessingService(
             OrderRepository orderRepository,
             AccountReferenceRepository accountReferenceRepository,
-            StockReferenceRepository stockReferenceRepository
+            StockReferenceRepository stockReferenceRepository,
+            OrderExecutionService orderExecutionService,
+            MarketTimeService marketTimeService
     ) {
         this.orderRepository = orderRepository;
         this.accountReferenceRepository = accountReferenceRepository;
         this.stockReferenceRepository = stockReferenceRepository;
+        this.orderExecutionService = orderExecutionService;
+        this.marketTimeService = marketTimeService;
     }
 
     public void processOrderRequest(OrderRequestEvent event) {
@@ -65,7 +75,23 @@ public class OrderEventProcessingService {
                 event.requestedAt()
         );
 
+        LocalDateTime processedAt = marketTimeService.now();
+        if (!marketTimeService.isOrderAcceptableAt(processedAt)) {
+            order.reject("Market is not accepting orders.", processedAt);
+            orderRepository.save(order);
+            log.info(
+                    "Rejected order outside order accept hours. orderId={}, accountId={}, stockCode={}",
+                    event.orderId(),
+                    event.accountId(),
+                    event.stockCode()
+            );
+            return;
+        }
+
         orderRepository.save(order);
+        if (order.getPriceType() == PriceType.MARKET) {
+            orderExecutionService.executeMarketOrder(order, processedAt);
+        }
         log.info(
                 "Accepted order request event. orderId={}, accountId={}, stockCode={}",
                 event.orderId(),
