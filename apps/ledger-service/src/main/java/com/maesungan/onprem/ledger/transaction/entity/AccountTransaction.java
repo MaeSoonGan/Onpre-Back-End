@@ -32,8 +32,20 @@ public class AccountTransaction {
     @Column(name = "type", nullable = false)
     private TransactionType type;
 
+    @Column(name = "stock_id")
+    private Long stockId;
+
+    @Column(name = "stock_code")
+    private String stockCode;
+
+    @Column(name = "stock_name")
+    private String stockName;
+
     @Column(name = "price")
     private Long price;
+
+    @Column(name = "quantity")
+    private Long quantity;
 
     @Column(name = "amount", nullable = false)
     private Long amount;
@@ -104,6 +116,14 @@ public class AccountTransaction {
 
     public Long getAmount() {
         return amount;
+    }
+
+    public Long getPrice() {
+        return price;
+    }
+
+    public Long getQuantity() {
+        return quantity;
     }
 
     public Long getBalanceAfter() {
