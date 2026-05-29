@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -42,6 +43,7 @@ public class AccountBalance {
     @Column(name = "profit_rate", nullable = false)
     private BigDecimal profitRate;
 
+    @Version
     @Column(name = "version", nullable = false)
     private Long version;
 
@@ -49,6 +51,13 @@ public class AccountBalance {
     private LocalDateTime updatedAt;
 
     protected AccountBalance() {
+    }
+
+    public void deposit(Long amount, LocalDateTime processedAt) {
+        this.cashBalance += amount;
+        this.availableCash += amount;
+        this.totalAsset += amount;
+        this.updatedAt = processedAt;
     }
 
     public Long getAccountId() {
