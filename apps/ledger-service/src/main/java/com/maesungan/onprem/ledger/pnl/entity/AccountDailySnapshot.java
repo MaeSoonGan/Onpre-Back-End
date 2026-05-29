@@ -51,6 +51,50 @@ public class AccountDailySnapshot {
     protected AccountDailySnapshot() {
     }
 
+    public static AccountDailySnapshot create(
+            Long accountId,
+            LocalDate snapshotDate,
+            Long cashBalance,
+            Long stockEvaluationAmount,
+            Long totalAsset,
+            Long realizedPnl,
+            Long unrealizedPnl,
+            BigDecimal dailyReturnRate,
+            BigDecimal cumulativeReturnRate,
+            LocalDateTime createdAt
+    ) {
+        AccountDailySnapshot snapshot = new AccountDailySnapshot();
+        snapshot.accountId = accountId;
+        snapshot.snapshotDate = snapshotDate;
+        snapshot.cashBalance = cashBalance;
+        snapshot.stockEvaluationAmount = stockEvaluationAmount;
+        snapshot.totalAsset = totalAsset;
+        snapshot.realizedPnl = realizedPnl;
+        snapshot.unrealizedPnl = unrealizedPnl;
+        snapshot.dailyReturnRate = dailyReturnRate;
+        snapshot.cumulativeReturnRate = cumulativeReturnRate;
+        snapshot.createdAt = createdAt;
+        return snapshot;
+    }
+
+    public void update(
+            Long cashBalance,
+            Long stockEvaluationAmount,
+            Long totalAsset,
+            Long realizedPnl,
+            Long unrealizedPnl,
+            BigDecimal dailyReturnRate,
+            BigDecimal cumulativeReturnRate
+    ) {
+        this.cashBalance = cashBalance;
+        this.stockEvaluationAmount = stockEvaluationAmount;
+        this.totalAsset = totalAsset;
+        this.realizedPnl = realizedPnl;
+        this.unrealizedPnl = unrealizedPnl;
+        this.dailyReturnRate = dailyReturnRate;
+        this.cumulativeReturnRate = cumulativeReturnRate;
+    }
+
     public LocalDate getSnapshotDate() {
         return snapshotDate;
     }
