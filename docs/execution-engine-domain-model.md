@@ -22,7 +22,12 @@ Expected table: `orders`
 | `ordered_at` | `LocalDateTime` | N | 주문 시각 |
 | `updated_at` | `LocalDateTime` | N | 최종 수정 시각 |
 
-Pending order lookup should use `account_id`, `status`, and eventually `remain_quantity > 0`.
+Pending order lookup should use `account_id`, `status`, and `remaining_quantity > 0`.
+
+Repository query rule:
+
+- Pending orders are `status in (ACCEPTED, OPEN, PARTIAL_FILLED, PARTIALLY_FILLED)` and `remaining_quantity > 0`.
+- Pending order results are sorted by `ordered_at desc` so the newest pending order appears first.
 
 ## Execution
 
@@ -41,6 +46,12 @@ Expected table: `executions`
 
 Execution history lookup should use `order_id` and sort by `executed_at` ascending.
 
+Repository query rule:
+
+- Execution history is queried by `order_id`.
+- Execution history results are sorted by `executed_at asc` so partial fills appear in chronological order.
+- The execution history service checks order existence first. A missing order returns `ORDER_NOT_FOUND`.
+
 ## Enums
 
 ### OrderType
@@ -55,10 +66,18 @@ Execution history lookup should use `order_id` and sort by `executed_at` ascendi
 
 ### OrderStatus
 
-- `ACCEPTED`: 접수
-- `FILLED`: 전량체결
-- `PARTIAL_FILLED`: 부분체결
-- `CANCELED`: 취소
-- `REJECTED`: 거부
+API response statuses follow the external API contract. The current DB contains a wider set of order states, so the application maps DB-native states to API-visible states.
 
-`ACCEPTED` and `PARTIAL_FILLED` are treated as pending states.
+| DB value | API response value | Meaning |
+| --- | --- | --- |
+| `ACCEPTED` | `ACCEPTED` | 접수 |
+| `OPEN` | `ACCEPTED` | 대기 중 |
+| `FILLED` | `FILLED` | 전량체결 |
+| `PARTIAL_FILLED` | `PARTIAL_FILLED` | 부분체결 |
+| `PARTIALLY_FILLED` | `PARTIAL_FILLED` | 부분체결 |
+| `CANCELED` | `CANCELED` | 취소 |
+| `PARTIALLY_CANCELED` | `CANCELED` | 부분취소 |
+| `REJECTED` | `REJECTED` | 거부 |
+| `EXPIRED` | `CANCELED` | 만료 |
+
+`ACCEPTED`, `OPEN`, `PARTIAL_FILLED`, and `PARTIALLY_FILLED` are treated as pending states when `remaining_quantity > 0`.

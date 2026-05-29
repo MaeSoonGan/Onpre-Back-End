@@ -2,6 +2,11 @@ server:
   port: ${EXECUTION_ENGINE_PORT:8081}
 
 spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../../.env[.properties]
+
   application:
     name: execution-engine
 
@@ -29,3 +34,7 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       auto-offset-reset: earliest
+
+service:
+  auth:
+    token: ${SERVICE_AUTH_TOKEN:}
