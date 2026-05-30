@@ -1,6 +1,7 @@
 package com.maesungan.onprem.ledger.transaction.repository;
 
 import com.maesungan.onprem.ledger.transaction.entity.AccountTransaction;
+import com.maesungan.onprem.ledger.transaction.entity.ReferenceType;
 import com.maesungan.onprem.ledger.transaction.entity.TransactionType;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -11,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface AccountTransactionRepository extends JpaRepository<AccountTransaction, Long> {
+
+    boolean existsByReferenceTypeAndReferenceId(ReferenceType referenceType, Long referenceId);
 
     List<AccountTransaction> findByAccountIdAndStockCodeAndTypeOrderByCreatedAtDesc(
             Long accountId,

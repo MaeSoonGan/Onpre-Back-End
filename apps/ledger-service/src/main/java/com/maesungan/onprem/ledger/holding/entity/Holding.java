@@ -49,6 +49,61 @@ public class Holding {
     protected Holding() {
     }
 
+    public static Holding buy(
+            Long accountId,
+            Long stockId,
+            String stockCode,
+            String stockName,
+            Long executedPrice,
+            Long executedQuantity,
+            LocalDateTime processedAt
+    ) {
+        Holding holding = new Holding();
+        holding.accountId = accountId;
+        holding.stockId = stockId;
+        holding.stockCode = stockCode;
+        holding.stockName = stockName;
+        holding.quantity = executedQuantity;
+        holding.availableQuantity = executedQuantity;
+        holding.averagePrice = executedPrice;
+        holding.totalBuyAmount = executedPrice * executedQuantity;
+        holding.realizedPnl = 0L;
+        holding.updatedAt = processedAt;
+        return holding;
+    }
+
+    public void applyBuy(Long executedPrice, Long executedQuantity, LocalDateTime processedAt) {
+        Long buyAmount = executedPrice * executedQuantity;
+        Long newQuantity = this.quantity + executedQuantity;
+        Long newTotalBuyAmount = this.totalBuyAmount + buyAmount;
+
+        this.quantity = newQuantity;
+        this.availableQuantity += executedQuantity;
+        this.totalBuyAmount = newTotalBuyAmount;
+        this.averagePrice = newQuantity == 0 ? 0L : newTotalBuyAmount / newQuantity;
+        this.updatedAt = processedAt;
+    }
+
+    public Long applySell(Long executedPrice, Long executedQuantity, LocalDateTime processedAt) {
+        if (executedQuantity > this.quantity) {
+            throw new IllegalArgumentException("executedQuantity must not exceed holding quantity.");
+        }
+
+        Long costBasisAmount = this.averagePrice * executedQuantity;
+        Long realizedPnlAmount = (executedPrice - this.averagePrice) * executedQuantity;
+
+        this.quantity -= executedQuantity;
+        this.availableQuantity = Math.max(0L, this.availableQuantity - executedQuantity);
+        this.totalBuyAmount = Math.max(0L, this.totalBuyAmount - costBasisAmount);
+        if (this.quantity == 0L) {
+            this.averagePrice = 0L;
+            this.totalBuyAmount = 0L;
+        }
+        this.realizedPnl += realizedPnlAmount;
+        this.updatedAt = processedAt;
+        return realizedPnlAmount;
+    }
+
     public Long getAccountId() {
         return accountId;
     }
@@ -63,6 +118,10 @@ public class Holding {
 
     public Long getQuantity() {
         return quantity;
+    }
+
+    public Long getStockId() {
+        return stockId;
     }
 
     public Long getAveragePrice() {

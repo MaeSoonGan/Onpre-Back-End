@@ -65,9 +65,18 @@ public class AccountTransaction {
     @Column(name = "after_available_cash")
     private Long afterAvailableCash;
 
+    @Column(name = "before_quantity")
+    private Long beforeQuantity;
+
+    @Column(name = "after_quantity")
+    private Long afterQuantity;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "reference_type")
     private ReferenceType referenceType;
+
+    @Column(name = "reference_id")
+    private Long referenceId;
 
     @Column(name = "description")
     private String description;
@@ -102,6 +111,50 @@ public class AccountTransaction {
         transaction.afterAvailableCash = afterAvailableCash;
         transaction.referenceType = ReferenceType.DEPOSIT;
         transaction.description = description;
+        transaction.createdAt = processedAt;
+        return transaction;
+    }
+
+    public static AccountTransaction execution(
+            Account account,
+            TransactionType type,
+            Long stockId,
+            String stockCode,
+            String stockName,
+            Long price,
+            Long quantity,
+            Long amount,
+            Long balanceAfter,
+            Long beforeCash,
+            Long afterCash,
+            Long beforeAvailableCash,
+            Long afterAvailableCash,
+            Long beforeQuantity,
+            Long afterQuantity,
+            Long executionId,
+            LocalDateTime processedAt
+    ) {
+        AccountTransaction transaction = new AccountTransaction();
+        transaction.accountId = account.getId();
+        transaction.memberId = account.getMemberId();
+        transaction.contestId = account.getContestId();
+        transaction.type = type;
+        transaction.stockId = stockId;
+        transaction.stockCode = stockCode;
+        transaction.stockName = stockName;
+        transaction.price = price;
+        transaction.quantity = quantity;
+        transaction.amount = amount;
+        transaction.balanceAfter = balanceAfter;
+        transaction.beforeCash = beforeCash;
+        transaction.afterCash = afterCash;
+        transaction.beforeAvailableCash = beforeAvailableCash;
+        transaction.afterAvailableCash = afterAvailableCash;
+        transaction.beforeQuantity = beforeQuantity;
+        transaction.afterQuantity = afterQuantity;
+        transaction.referenceType = ReferenceType.EXECUTION;
+        transaction.referenceId = executionId;
+        transaction.description = type + " execution reflected.";
         transaction.createdAt = processedAt;
         return transaction;
     }

@@ -6,6 +6,7 @@ public enum ErrorCode {
     ACCOUNT_BALANCE_NOT_FOUND(404, "ACCOUNT_BALANCE_NOT_FOUND", "Account balance not found."),
     ORDER_NOT_FOUND(404, "ORDER_NOT_FOUND", "Order not found."),
     HOLDING_NOT_FOUND(404, "HOLDING_NOT_FOUND", "Holding not found."),
+    INSUFFICIENT_HOLDING_QUANTITY(400, "INSUFFICIENT_HOLDING_QUANTITY", "Insufficient holding quantity."),
     EOD_BATCH_NOT_FOUND(404, "EOD_BATCH_NOT_FOUND", "EOD batch run not found."),
     RECONCILIATION_NOT_FOUND(404, "RECONCILIATION_NOT_FOUND", "Reconciliation result not found."),
     INVALID_DEPOSIT_AMOUNT(400, "INVALID_DEPOSIT_AMOUNT", "Deposit amount must be greater than zero."),
