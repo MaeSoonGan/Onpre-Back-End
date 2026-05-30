@@ -60,6 +60,29 @@ public class AccountBalance {
         this.updatedAt = processedAt;
     }
 
+    public void applyBuyExecution(Long executedAmount, LocalDateTime processedAt) {
+        this.cashBalance -= executedAmount;
+        this.availableCash -= executedAmount;
+        this.stockEvaluationAmount += executedAmount;
+        this.totalAsset = this.cashBalance + this.stockEvaluationAmount;
+        this.updatedAt = processedAt;
+    }
+
+    public void applySellExecution(
+            Long executedAmount,
+            Long costBasisAmount,
+            Long realizedPnlAmount,
+            LocalDateTime processedAt
+    ) {
+        this.cashBalance += executedAmount;
+        this.availableCash += executedAmount;
+        this.stockEvaluationAmount -= costBasisAmount;
+        this.realizedPnl += realizedPnlAmount;
+        this.profitAmount += realizedPnlAmount;
+        this.totalAsset = this.cashBalance + this.stockEvaluationAmount;
+        this.updatedAt = processedAt;
+    }
+
     public Long getAccountId() {
         return accountId;
     }

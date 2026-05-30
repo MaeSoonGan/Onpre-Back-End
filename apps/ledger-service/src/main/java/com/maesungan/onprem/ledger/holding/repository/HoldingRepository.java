@@ -14,4 +14,6 @@ public interface HoldingRepository extends JpaRepository<Holding, Long> {
             String stockCode,
             Long quantity
     );
+
+    Optional<Holding> findByAccountIdAndStockCode(Long accountId, String stockCode);
 }
