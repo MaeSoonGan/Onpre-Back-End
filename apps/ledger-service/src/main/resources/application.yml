@@ -5,7 +5,10 @@ spring:
   application:
     name: ledger-service
   config:
-    import: optional:classpath:application-local.yml
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../../.env[.properties]
+      - optional:classpath:application-local.yml
 
   datasource:
     url: ${LEDGER_DB_URL:jdbc:mysql://10.4.110.11:3306/onprem_ledger?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
@@ -22,15 +25,15 @@ spring:
     open-in-view: false
 
   kafka:
-    bootstrap-servers: 10.4.10.33:9092
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:10.4.10.33:9092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
     consumer:
-      group-id: maesoongan-group
+      group-id: ${LEDGER_KAFKA_CONSUMER_GROUP_ID:maesoongan-group}
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-      auto-offset-reset: earliest
+      auto-offset-reset: ${LEDGER_KAFKA_AUTO_OFFSET_RESET:earliest}
 
 springdoc:
   swagger-ui:
