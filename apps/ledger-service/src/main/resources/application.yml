@@ -15,6 +15,14 @@ management:
       service: ledger-service
       role: spring
 
+logging:
+  file:
+    name: ${LEDGER_LOG_FILE:/var/log/fisa/ledger-service/app.log}
+  logback:
+    rollingpolicy:
+      max-file-size: ${LEDGER_LOG_MAX_FILE_SIZE:100MB}
+      max-history: ${LEDGER_LOG_MAX_HISTORY:14}
+
 spring:
   application:
     name: ledger-service

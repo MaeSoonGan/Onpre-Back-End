@@ -15,6 +15,14 @@ management:
       service: execution-engine
       role: spring
 
+logging:
+  file:
+    name: ${EXECUTION_LOG_FILE:/var/log/fisa/execution-engine/app.log}
+  logback:
+    rollingpolicy:
+      max-file-size: ${EXECUTION_LOG_MAX_FILE_SIZE:100MB}
+      max-history: ${EXECUTION_LOG_MAX_HISTORY:14}
+
 spring:
   config:
     import:

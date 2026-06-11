@@ -1,10 +1,12 @@
 package com.maesungan.onprem.ledger.event.publisher;
 
+import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 
 import com.maesungan.onprem.event.ExecutionConfirmedEvent;
 import com.maesungan.onprem.event.KafkaTopics;
 import java.time.LocalDateTime;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -43,6 +45,8 @@ class ExecutionConfirmedEventPublisherTest {
                 71_520L,
                 LocalDateTime.of(2026, 5, 28, 10, 16, 5)
         );
+        given(kafkaTemplate.send(KafkaTopics.EXECUTION_CONFIRMED, "5001", event))
+                .willReturn(CompletableFuture.completedFuture(null));
 
         publisher.publish(event);
 

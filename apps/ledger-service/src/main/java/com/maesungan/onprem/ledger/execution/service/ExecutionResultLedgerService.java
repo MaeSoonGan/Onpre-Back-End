@@ -26,6 +26,8 @@ import com.maesungan.onprem.ledger.transaction.entity.ReferenceType;
 import com.maesungan.onprem.ledger.transaction.entity.TransactionType;
 import com.maesungan.onprem.ledger.transaction.repository.AccountTransactionRepository;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -33,6 +35,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Service
 public class ExecutionResultLedgerService {
+
+    private static final Logger log = LoggerFactory.getLogger(ExecutionResultLedgerService.class);
 
     private final AccountRepository accountRepository;
     private final AccountBalanceRepository accountBalanceRepository;
@@ -69,6 +73,12 @@ public class ExecutionResultLedgerService {
                 ReferenceType.EXECUTION,
                 event.executionId()
         )) {
+            log.info(
+                    "Skipped already reflected execution result. executionId={}, orderId={}, accountId={}",
+                    event.executionId(),
+                    event.orderId(),
+                    event.accountId()
+            );
             return;
         }
 
@@ -109,6 +119,17 @@ public class ExecutionResultLedgerService {
         ));
 
         publishConfirmedAfterCommit(toConfirmedEvent(event, accountBalance, holding));
+        log.info(
+                "Reflected execution result to ledger. executionId={}, orderId={}, accountId={}, stockCode={}, orderType={}, orderStatus={}, executedAmount={}, remainingQuantity={}",
+                event.executionId(),
+                event.orderId(),
+                event.accountId(),
+                event.stockCode(),
+                event.orderType(),
+                statusAfter,
+                event.executedAmount(),
+                event.remainQuantity()
+        );
     }
 
     private void publishConfirmedAfterCommit(ExecutionConfirmedEvent event) {
