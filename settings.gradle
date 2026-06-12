@@ -16,5 +16,6 @@ rootProject.name = 'maesungan-platform'
 
 include 'apps:execution-engine'
 include 'apps:ledger-service'
+include 'apps:member-service'
 include 'libs:common'
 include 'libs:event-contracts'
