@@ -20,7 +20,6 @@ public record MemberSignupRequest(
         String loginId,
 
         @NotBlank
-        @Size(min = 8, max = 100)
         String password,
 
         @NotBlank
