@@ -3,20 +3,24 @@ package com.maesungan.onprem.member.signup.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.lenient;
 
 import com.maesungan.onprem.common.exception.ErrorCode;
-import com.maesungan.onprem.event.member.MemberSignupResultEvent;
-import com.maesungan.onprem.event.member.MemberSignupResultStatus;
+import com.maesungan.onprem.event.member.MemberCommandResultEvent;
+import com.maesungan.onprem.event.member.MemberCommandResultStatus;
+import com.maesungan.onprem.event.member.MemberCommandResultType;
+import com.maesungan.onprem.member.signup.dto.MemberCommandResponse;
+import com.maesungan.onprem.member.signup.dto.MemberLoginVerifyRequest;
 import com.maesungan.onprem.member.signup.dto.MemberSignupRequest;
-import com.maesungan.onprem.member.signup.dto.MemberSignupResponse;
+import com.maesungan.onprem.member.signup.dto.MemberUpdateRequest;
 import com.maesungan.onprem.member.signup.entity.Member;
-import com.maesungan.onprem.member.signup.entity.MemberSignupRequestEntity;
-import com.maesungan.onprem.member.signup.event.MemberSignupResultPublisher;
+import com.maesungan.onprem.member.signup.entity.MemberCommandRequestEntity;
+import com.maesungan.onprem.member.signup.entity.MemberCommandType;
+import com.maesungan.onprem.member.signup.event.MemberCommandResultPublisher;
+import com.maesungan.onprem.member.signup.repository.MemberCommandRequestRepository;
 import com.maesungan.onprem.member.signup.repository.MemberRepository;
-import com.maesungan.onprem.member.signup.repository.MemberSignupRequestRepository;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,13 +40,13 @@ class MemberSignupServiceTest {
     private MemberRepository memberRepository;
 
     @Mock
-    private MemberSignupRequestRepository signupRequestRepository;
+    private MemberCommandRequestRepository commandRequestRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private MemberSignupResultPublisher signupResultPublisher;
+    private MemberCommandResultPublisher commandResultPublisher;
 
     private MemberSignupService memberSignupService;
 
@@ -50,21 +54,20 @@ class MemberSignupServiceTest {
     void setUp() {
         memberSignupService = new MemberSignupService(
                 memberRepository,
-                signupRequestRepository,
+                commandRequestRepository,
                 passwordEncoder,
-                signupResultPublisher
+                commandResultPublisher
         );
-        CompletableFuture<SendResult<String, MemberSignupResultEvent>> publishResult =
+        CompletableFuture<SendResult<String, MemberCommandResultEvent>> publishResult =
                 CompletableFuture.completedFuture(null);
-        lenient().when(signupResultPublisher.publish(any(MemberSignupResultEvent.class)))
+        lenient().when(commandResultPublisher.publish(any(MemberCommandResultEvent.class)))
                 .thenReturn(publishResult);
     }
 
     @Test
-    void signupCreatesMemberAndPublishesSuccessEvent() {
-        MemberSignupRequest request = request();
-        given(signupRequestRepository.findByRequestId("req-1")).willReturn(Optional.empty());
-        given(signupRequestRepository.save(any(MemberSignupRequestEntity.class)))
+    void signupCreatesMemberAndPublishesUnifiedSuccessEvent() {
+        given(commandRequestRepository.findByRequestId("req-1")).willReturn(Optional.empty());
+        given(commandRequestRepository.save(any(MemberCommandRequestEntity.class)))
                 .willAnswer(invocation -> invocation.getArgument(0));
         given(memberRepository.existsByEmail("user@example.com")).willReturn(false);
         given(memberRepository.existsByLoginId("user01")).willReturn(false);
@@ -76,10 +79,10 @@ class MemberSignupServiceTest {
             return member;
         });
 
-        MemberSignupResponse response = memberSignupService.signup(request);
+        MemberCommandResponse response = memberSignupService.signup(signupRequest());
 
-        assertThat(response.status()).isEqualTo(MemberSignupResultStatus.SUCCESS);
-        assertThat(response.memberId()).isEqualTo(100L);
+        assertThat(response.commandType()).isEqualTo(MemberCommandType.SIGNUP);
+        assertThat(response.status()).isEqualTo(MemberCommandResultStatus.SUCCESS);
         assertThat(response.reason()).isNull();
 
         ArgumentCaptor<Member> memberCaptor = ArgumentCaptor.forClass(Member.class);
@@ -87,54 +90,110 @@ class MemberSignupServiceTest {
         assertThat(memberCaptor.getValue().getEmail()).isEqualTo("user@example.com");
         assertThat(memberCaptor.getValue().getPasswordHash()).isEqualTo("encoded-password");
 
-        ArgumentCaptor<MemberSignupResultEvent> eventCaptor = ArgumentCaptor.forClass(MemberSignupResultEvent.class);
-        verify(signupResultPublisher).publish(eventCaptor.capture());
-        assertThat(eventCaptor.getValue().status()).isEqualTo(MemberSignupResultStatus.SUCCESS);
+        ArgumentCaptor<MemberCommandResultEvent> eventCaptor = ArgumentCaptor.forClass(MemberCommandResultEvent.class);
+        verify(commandResultPublisher).publish(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().eventType()).isEqualTo(MemberCommandResultType.SIGNUP_RESULT);
+        assertThat(eventCaptor.getValue().status()).isEqualTo(MemberCommandResultStatus.SUCCESS);
         assertThat(eventCaptor.getValue().memberId()).isEqualTo(100L);
+        assertThat(eventCaptor.getValue().payload()).containsEntry("email", "user@example.com");
     }
 
     @Test
-    void signupStoresFailedResultAndPublishesFailureEventWhenEmailDuplicated() {
-        MemberSignupRequest request = request();
-        given(signupRequestRepository.findByRequestId("req-1")).willReturn(Optional.empty());
-        given(signupRequestRepository.save(any(MemberSignupRequestEntity.class)))
+    void signupDoesNotPublishEventWhenEmailDuplicated() {
+        given(commandRequestRepository.findByRequestId("req-1")).willReturn(Optional.empty());
+        given(commandRequestRepository.save(any(MemberCommandRequestEntity.class)))
                 .willAnswer(invocation -> invocation.getArgument(0));
         given(memberRepository.existsByEmail("user@example.com")).willReturn(true);
 
-        MemberSignupResponse response = memberSignupService.signup(request);
+        MemberCommandResponse response = memberSignupService.signup(signupRequest());
 
-        assertThat(response.status()).isEqualTo(MemberSignupResultStatus.FAILED);
-        assertThat(response.memberId()).isNull();
+        assertThat(response.status()).isEqualTo(MemberCommandResultStatus.FAILED);
         assertThat(response.reason()).isEqualTo(ErrorCode.DUPLICATE_MEMBER_EMAIL.getCode());
         verify(memberRepository, never()).save(any(Member.class));
+        verify(commandRequestRepository).delete(any(MemberCommandRequestEntity.class));
 
-        ArgumentCaptor<MemberSignupResultEvent> eventCaptor = ArgumentCaptor.forClass(MemberSignupResultEvent.class);
-        verify(signupResultPublisher).publish(eventCaptor.capture());
-        assertThat(eventCaptor.getValue().status()).isEqualTo(MemberSignupResultStatus.FAILED);
-        assertThat(eventCaptor.getValue().reason()).isEqualTo(ErrorCode.DUPLICATE_MEMBER_EMAIL.getCode());
+        verify(commandResultPublisher, never()).publish(any(MemberCommandResultEvent.class));
     }
 
     @Test
-    void signupReturnsStoredResultWhenRequestIdAlreadyProcessed() {
-        Member member = Member.create("user01", "user@example.com", "encoded-password", "nick", "01012345678");
-        ReflectionTestUtils.setField(member, "id", 100L);
-        MemberSignupRequestEntity signupRequest = MemberSignupRequestEntity.requested(
-                "req-1",
-                "user@example.com",
-                "user01"
+    void loginVerifyPublishesSuccessEventWhenPasswordMatches() {
+        Member member = member(100L, "user01", "user@example.com", "encoded-password", "nick", "01012345678");
+        given(commandRequestRepository.findByRequestId("login-1")).willReturn(Optional.empty());
+        given(commandRequestRepository.save(any(MemberCommandRequestEntity.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+        given(memberRepository.findByLoginId("user01")).willReturn(Optional.of(member));
+        given(passwordEncoder.matches("password123", "encoded-password")).willReturn(true);
+
+        MemberCommandResponse response = memberSignupService.verifyLogin(
+                new MemberLoginVerifyRequest("login-1", "user01", null, "password123")
         );
-        signupRequest.succeed(member);
-        given(signupRequestRepository.findByRequestId("req-1")).willReturn(Optional.of(signupRequest));
 
-        MemberSignupResponse response = memberSignupService.signup(request());
+        assertThat(response.commandType()).isEqualTo(MemberCommandType.LOGIN_VERIFY);
+        assertThat(response.status()).isEqualTo(MemberCommandResultStatus.SUCCESS);
 
-        assertThat(response.status()).isEqualTo(MemberSignupResultStatus.SUCCESS);
-        assertThat(response.memberId()).isEqualTo(100L);
-        verify(memberRepository, never()).save(any(Member.class));
-        verify(signupResultPublisher, never()).publish(any(MemberSignupResultEvent.class));
+        ArgumentCaptor<MemberCommandResultEvent> eventCaptor = ArgumentCaptor.forClass(MemberCommandResultEvent.class);
+        verify(commandResultPublisher).publish(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().eventType()).isEqualTo(MemberCommandResultType.LOGIN_VERIFY_RESULT);
+        assertThat(eventCaptor.getValue().payload()).containsEntry("loginId", "user01");
     }
 
-    private MemberSignupRequest request() {
+    @Test
+    void updateMemberDoesNotPublishEventWhenPhoneDuplicated() {
+        Member member = member(100L, "user01", "user@example.com", "encoded-password", "nick", "01012345678");
+        given(commandRequestRepository.findByRequestId("update-1")).willReturn(Optional.empty());
+        given(commandRequestRepository.save(any(MemberCommandRequestEntity.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+        given(memberRepository.findById(100L)).willReturn(Optional.of(member));
+        given(memberRepository.existsByPhoneAndIdNot("01099999999", 100L)).willReturn(true);
+
+        MemberCommandResponse response = memberSignupService.updateMember(
+                new MemberUpdateRequest("update-1", 100L, "newNick", "01099999999")
+        );
+
+        assertThat(response.commandType()).isEqualTo(MemberCommandType.MEMBER_UPDATE);
+        assertThat(response.status()).isEqualTo(MemberCommandResultStatus.FAILED);
+        assertThat(response.reason()).isEqualTo(ErrorCode.DUPLICATE_MEMBER_PHONE.getCode());
+        verify(commandRequestRepository).delete(any(MemberCommandRequestEntity.class));
+
+        verify(commandResultPublisher, never()).publish(any(MemberCommandResultEvent.class));
+    }
+
+    @Test
+    void commandReturnsStoredResultWhenRequestIdAlreadyProcessed() {
+        MemberCommandRequestEntity commandRequest = MemberCommandRequestEntity.requested(
+                "req-1",
+                null,
+                MemberCommandType.SIGNUP
+        );
+        commandRequest.succeed(member(100L, "user01", "user@example.com", "encoded-password", "nick", "01012345678"));
+        given(commandRequestRepository.findByRequestId("req-1")).willReturn(Optional.of(commandRequest));
+
+        MemberCommandResponse response = memberSignupService.signup(signupRequest());
+
+        assertThat(response.status()).isEqualTo(MemberCommandResultStatus.SUCCESS);
+        verify(memberRepository, never()).save(any(Member.class));
+        verify(commandResultPublisher, never()).publish(any(MemberCommandResultEvent.class));
+    }
+
+    @Test
+    void commandFailsWhenRequestIdAlreadyUsedWithDifferentBody() {
+        MemberCommandRequestEntity commandRequest = MemberCommandRequestEntity.requested(
+                "req-1",
+                "different-request-hash",
+                MemberCommandType.SIGNUP
+        );
+        commandRequest.succeed(member(100L, "user01", "user@example.com", "encoded-password", "nick", "01012345678"));
+        given(commandRequestRepository.findByRequestId("req-1")).willReturn(Optional.of(commandRequest));
+
+        MemberCommandResponse response = memberSignupService.signup(signupRequest());
+
+        assertThat(response.status()).isEqualTo(MemberCommandResultStatus.FAILED);
+        assertThat(response.reason()).isEqualTo(ErrorCode.REQUEST_ID_CONFLICT.getCode());
+        verify(memberRepository, never()).save(any(Member.class));
+        verify(commandResultPublisher, never()).publish(any(MemberCommandResultEvent.class));
+    }
+
+    private MemberSignupRequest signupRequest() {
         return new MemberSignupRequest(
                 "req-1",
                 "USER@example.com",
@@ -143,5 +202,11 @@ class MemberSignupServiceTest {
                 "nick",
                 "01012345678"
         );
+    }
+
+    private Member member(Long id, String loginId, String email, String passwordHash, String nickname, String phone) {
+        Member member = Member.create(loginId, email, passwordHash, nickname, phone);
+        ReflectionTestUtils.setField(member, "id", id);
+        return member;
     }
 }
