@@ -7,7 +7,7 @@ public final class KafkaTopics {
     public static final String ORDER_CANCEL = "order.cancel";
     public static final String EXECUTION_RESULT = "execution.result";
     public static final String EXECUTION_CONFIRMED = "execution.confirmed";
-    public static final String MEMBER_SIGNUP_RESULT = "member.signup.result";
+    public static final String MEMBER_COMMAND_RESULT = "member.command.result";
 
     private KafkaTopics() {
     }

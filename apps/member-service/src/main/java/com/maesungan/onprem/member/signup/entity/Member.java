@@ -59,6 +59,27 @@ public class Member {
         return new Member(loginId, email, passwordHash, nickname, phone);
     }
 
+    public void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public void updateProfile(String nickname, String phone) {
+        if (nickname != null) {
+            this.nickname = nickname;
+        }
+        if (phone != null) {
+            this.phone = phone;
+        }
+    }
+
+    public void delete() {
+        this.status = MemberStatus.DELETED;
+    }
+
+    public boolean isActive() {
+        return this.status == MemberStatus.ACTIVE;
+    }
+
     public Long getId() {
         return id;
     }

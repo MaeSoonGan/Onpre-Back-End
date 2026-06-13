@@ -1,6 +1,6 @@
 package com.maesungan.onprem.event.member;
 
-public enum MemberSignupResultStatus {
+public enum MemberCommandResultStatus {
     SUCCESS,
     FAILED
 }
