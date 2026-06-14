@@ -6,6 +6,9 @@ import com.maesungan.onprem.event.account.AccountEventStatus;
 import com.maesungan.onprem.event.account.AccountEventType;
 import com.maesungan.onprem.event.contest.ContestEvent;
 import com.maesungan.onprem.event.contest.ContestEventType;
+import com.maesungan.onprem.event.contest.participation.ContestParticipationEvent;
+import com.maesungan.onprem.event.contest.participation.ContestParticipationEventType;
+import com.maesungan.onprem.event.contest.participation.ContestParticipationStatus;
 import com.maesungan.onprem.event.order.ModifyType;
 import com.maesungan.onprem.event.order.OrderCancelEvent;
 import com.maesungan.onprem.event.order.OrderModifyEvent;
@@ -31,6 +34,7 @@ class EventContractTest {
         assertThat(KafkaTopics.EXECUTION_RESULT).isEqualTo("execution.result");
         assertThat(KafkaTopics.CONTEST_EVENT).isEqualTo("contest.event");
         assertThat(KafkaTopics.ACCOUNT_EVENT).isEqualTo("account.event");
+        assertThat(KafkaTopics.CONTEST_PARTICIPATION_EVENT).isEqualTo("contest.participation.event");
     }
 
     @Test
@@ -144,6 +148,22 @@ class EventContractTest {
                 AccountEventType.BASIC_ACCOUNT_CREATED,
                 AccountEventType.CONTEST_ACCOUNT_CREATED);
         assertThat(AccountEventStatus.values()).containsExactly(AccountEventStatus.SUCCESS);
+    }
+
+    @Test
+    void contestParticipationEventFieldsMatchContract() {
+        assertRecordFields(ContestParticipationEvent.class,
+                "eventType",
+                "requestId",
+                "status",
+                "memberId",
+                "userId",
+                "contestId",
+                "confirmedAt");
+
+        assertThat(ContestParticipationEventType.values()).containsExactly(
+                ContestParticipationEventType.CONTEST_PARTICIPATION_CONFIRMED);
+        assertThat(ContestParticipationStatus.values()).containsExactly(ContestParticipationStatus.CONFIRMED);
     }
 
     private static void assertRecordFields(Class<? extends Record> recordClass, String... expectedFields) {

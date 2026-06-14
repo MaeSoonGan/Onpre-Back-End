@@ -10,6 +10,7 @@ public final class KafkaTopics {
     public static final String MEMBER_COMMAND_RESULT = "member.command.result";
     public static final String CONTEST_EVENT = "contest.event";
     public static final String ACCOUNT_EVENT = "account.event";
+    public static final String CONTEST_PARTICIPATION_EVENT = "contest.participation.event";
 
     private KafkaTopics() {
     }
