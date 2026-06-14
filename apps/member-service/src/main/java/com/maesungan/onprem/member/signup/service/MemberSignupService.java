@@ -206,7 +206,7 @@ public class MemberSignupService {
                 command.nickname(),
                 command.phone()
         ));
-        createBasicAccountAfterCommit(member.getId());
+        createBasicAccountAfterCommit(member.getId(), member.getLoginId());
 
         return CommandResult.success(member, memberPayload(member));
     }
@@ -408,16 +408,16 @@ public class MemberSignupService {
         });
     }
 
-    private void createBasicAccountAfterCommit(Long memberId) {
+    private void createBasicAccountAfterCommit(Long memberId, String userId) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            ledgerAccountClient.createBasicAccount(memberId);
+            ledgerAccountClient.createBasicAccount(memberId, userId);
             return;
         }
 
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                ledgerAccountClient.createBasicAccount(memberId);
+                ledgerAccountClient.createBasicAccount(memberId, userId);
             }
         });
     }

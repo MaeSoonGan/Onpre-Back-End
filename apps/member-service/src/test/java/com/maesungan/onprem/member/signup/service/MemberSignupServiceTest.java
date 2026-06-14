@@ -94,7 +94,7 @@ class MemberSignupServiceTest {
         verify(memberRepository).save(memberCaptor.capture());
         assertThat(memberCaptor.getValue().getEmail()).isEqualTo("user@example.com");
         assertThat(memberCaptor.getValue().getPasswordHash()).isEqualTo("encoded-password");
-        verify(ledgerAccountClient).createBasicAccount(100L);
+        verify(ledgerAccountClient).createBasicAccount(100L, "user01");
 
         ArgumentCaptor<MemberCommandResultEvent> eventCaptor = ArgumentCaptor.forClass(MemberCommandResultEvent.class);
         verify(commandResultPublisher).publish(eventCaptor.capture());
@@ -116,7 +116,7 @@ class MemberSignupServiceTest {
         assertThat(response.status()).isEqualTo(MemberCommandResultStatus.FAILED);
         assertThat(response.reason()).isEqualTo(ErrorCode.DUPLICATE_MEMBER_EMAIL.getCode());
         verify(memberRepository, never()).save(any(Member.class));
-        verify(ledgerAccountClient, never()).createBasicAccount(any());
+        verify(ledgerAccountClient, never()).createBasicAccount(any(), any());
         verify(commandRequestRepository).delete(any(MemberCommandRequestEntity.class));
 
         verify(commandResultPublisher, never()).publish(any(MemberCommandResultEvent.class));
