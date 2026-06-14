@@ -1,6 +1,8 @@
 package com.maesungan.onprem.event;
 
 import com.maesungan.onprem.event.execution.ExecutionResultEvent;
+import com.maesungan.onprem.event.contest.ContestEvent;
+import com.maesungan.onprem.event.contest.ContestEventType;
 import com.maesungan.onprem.event.order.ModifyType;
 import com.maesungan.onprem.event.order.OrderCancelEvent;
 import com.maesungan.onprem.event.order.OrderModifyEvent;
@@ -24,6 +26,7 @@ class EventContractTest {
         assertThat(KafkaTopics.ORDER_MODIFY).isEqualTo("order.modify");
         assertThat(KafkaTopics.ORDER_CANCEL).isEqualTo("order.cancel");
         assertThat(KafkaTopics.EXECUTION_RESULT).isEqualTo("execution.result");
+        assertThat(KafkaTopics.CONTEST_EVENT).isEqualTo("contest.event");
     }
 
     @Test
@@ -97,6 +100,26 @@ class EventContractTest {
                 OrderStatus.PARTIAL_FILLED,
                 OrderStatus.CANCELED,
                 OrderStatus.REJECTED);
+    }
+
+    @Test
+    void contestEventFieldsMatchContract() {
+        assertRecordFields(ContestEvent.class,
+                "eventType",
+                "contestId",
+                "title",
+                "status",
+                "initialCash",
+                "startsAt",
+                "endsAt",
+                "createdAt",
+                "updatedAt");
+
+        assertThat(ContestEventType.values()).containsExactly(
+                ContestEventType.CONTEST_CREATED,
+                ContestEventType.CONTEST_UPDATED,
+                ContestEventType.CONTEST_CLOSED,
+                ContestEventType.CONTEST_DELETED);
     }
 
     private static void assertRecordFields(Class<? extends Record> recordClass, String... expectedFields) {

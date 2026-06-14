@@ -37,6 +37,10 @@ service:
   auth:
     token: ${SERVICE_AUTH_TOKEN:}
 
+ledger:
+  service:
+    base-url: ${LEDGER_SERVICE_BASE_URL:http://localhost:8082}
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
