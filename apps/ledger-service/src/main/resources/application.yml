@@ -62,6 +62,11 @@ contest:
     topic: ${CONTEST_EVENT_TOPIC:contest.event}
     consumer:
       group-id: ${CONTEST_KAFKA_CONSUMER_GROUP_ID:onprem-contest-sync}
+  participation:
+    kafka:
+      topic: ${CONTEST_PARTICIPATION_EVENT_TOPIC:contest.participation.event}
+      consumer:
+        group-id: ${CONTEST_PARTICIPATION_KAFKA_CONSUMER_GROUP_ID:onprem-contest-participation-account}
 
 account:
   kafka:
