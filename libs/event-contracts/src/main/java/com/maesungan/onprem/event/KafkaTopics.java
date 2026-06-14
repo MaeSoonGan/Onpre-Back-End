@@ -8,6 +8,7 @@ public final class KafkaTopics {
     public static final String EXECUTION_RESULT = "execution.result";
     public static final String EXECUTION_CONFIRMED = "execution.confirmed";
     public static final String MEMBER_COMMAND_RESULT = "member.command.result";
+    public static final String CONTEST_EVENT = "contest.event";
 
     private KafkaTopics() {
     }

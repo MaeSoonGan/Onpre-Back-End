@@ -33,4 +33,18 @@ public class AccountBalanceController {
     ) {
         return ApiResponse.success(accountBalanceService.getAccountBalance(accountId));
     }
+
+    @Operation(
+            summary = "Get account balance by member and contest",
+            description = "Finds an account using memberId and contestId, then returns its balance."
+    )
+    @GetMapping("/members/{memberId}/contests/{contestId}/balance")
+    public ApiResponse<AccountBalanceResponse> getAccountBalanceByMemberAndContest(
+            @Parameter(description = "Member ID", example = "1")
+            @PathVariable Long memberId,
+            @Parameter(description = "Contest ID. 0 means the basic account.", example = "0")
+            @PathVariable Long contestId
+    ) {
+        return ApiResponse.success(accountBalanceService.getAccountBalance(memberId, contestId));
+    }
 }

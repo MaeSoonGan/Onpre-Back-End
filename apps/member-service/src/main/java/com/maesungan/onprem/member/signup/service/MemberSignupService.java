@@ -12,6 +12,7 @@ import com.maesungan.onprem.member.signup.dto.MemberPasswordChangeRequest;
 import com.maesungan.onprem.member.signup.dto.MemberPasswordResetRequest;
 import com.maesungan.onprem.member.signup.dto.MemberSignupRequest;
 import com.maesungan.onprem.member.signup.dto.MemberUpdateRequest;
+import com.maesungan.onprem.member.signup.client.LedgerAccountClient;
 import com.maesungan.onprem.member.signup.entity.Member;
 import com.maesungan.onprem.member.signup.entity.MemberCommandRequestEntity;
 import com.maesungan.onprem.member.signup.entity.MemberCommandType;
@@ -42,17 +43,20 @@ public class MemberSignupService {
     private final MemberCommandRequestRepository commandRequestRepository;
     private final PasswordEncoder passwordEncoder;
     private final MemberCommandResultPublisher commandResultPublisher;
+    private final LedgerAccountClient ledgerAccountClient;
 
     public MemberSignupService(
             MemberRepository memberRepository,
             MemberCommandRequestRepository commandRequestRepository,
             PasswordEncoder passwordEncoder,
-            MemberCommandResultPublisher commandResultPublisher
+            MemberCommandResultPublisher commandResultPublisher,
+            LedgerAccountClient ledgerAccountClient
     ) {
         this.memberRepository = memberRepository;
         this.commandRequestRepository = commandRequestRepository;
         this.passwordEncoder = passwordEncoder;
         this.commandResultPublisher = commandResultPublisher;
+        this.ledgerAccountClient = ledgerAccountClient;
     }
 
     @Transactional
@@ -202,6 +206,7 @@ public class MemberSignupService {
                 command.nickname(),
                 command.phone()
         ));
+        createBasicAccountAfterCommit(member.getId());
 
         return CommandResult.success(member, memberPayload(member));
     }
@@ -399,6 +404,20 @@ public class MemberSignupService {
             @Override
             public void afterCommit() {
                 commandResultPublisher.publish(event);
+            }
+        });
+    }
+
+    private void createBasicAccountAfterCommit(Long memberId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            ledgerAccountClient.createBasicAccount(memberId);
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                ledgerAccountClient.createBasicAccount(memberId);
             }
         });
     }
