@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verify;
 
 import com.maesungan.onprem.common.exception.BusinessException;
 import com.maesungan.onprem.common.exception.ErrorCode;
+import com.maesungan.onprem.event.account.AccountCreatedEvent;
+import com.maesungan.onprem.event.account.AccountEventType;
 import com.maesungan.onprem.event.contest.ContestEvent;
 import com.maesungan.onprem.event.contest.ContestEventType;
 import com.maesungan.onprem.ledger.account.dto.AccountCreateRequest;
@@ -19,6 +21,7 @@ import com.maesungan.onprem.ledger.account.repository.AccountBalanceRepository;
 import com.maesungan.onprem.ledger.account.repository.AccountRepository;
 import com.maesungan.onprem.ledger.contest.entity.Contest;
 import com.maesungan.onprem.ledger.contest.repository.ContestRepository;
+import com.maesungan.onprem.ledger.event.publisher.AccountCreatedEventPublisher;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +44,9 @@ class AccountCreateServiceTest {
     @Mock
     private ContestRepository contestRepository;
 
+    @Mock
+    private AccountCreatedEventPublisher accountCreatedEventPublisher;
+
     private AccountCreateService accountCreateService;
 
     @BeforeEach
@@ -49,6 +55,7 @@ class AccountCreateServiceTest {
                 accountRepository,
                 accountBalanceRepository,
                 contestRepository,
+                accountCreatedEventPublisher,
                 10_000_000L
         );
     }
@@ -62,7 +69,7 @@ class AccountCreateServiceTest {
             return account;
         });
 
-        AccountResponse response = accountCreateService.createAccount(new AccountCreateRequest(1L, 0L));
+        AccountResponse response = accountCreateService.createAccount(new AccountCreateRequest(1L, "user01", 0L));
 
         assertThat(response.accountId()).isEqualTo(1001L);
         assertThat(response.memberId()).isEqualTo(1L);
@@ -77,6 +84,17 @@ class AccountCreateServiceTest {
         assertThat(savedBalance.getCashBalance()).isEqualTo(10_000_000L);
         assertThat(savedBalance.getAvailableCash()).isEqualTo(10_000_000L);
         assertThat(savedBalance.getTotalAsset()).isEqualTo(10_000_000L);
+
+        ArgumentCaptor<AccountCreatedEvent> eventCaptor = ArgumentCaptor.forClass(AccountCreatedEvent.class);
+        verify(accountCreatedEventPublisher).publish(eventCaptor.capture());
+        AccountCreatedEvent event = eventCaptor.getValue();
+        assertThat(event.eventType()).isEqualTo(AccountEventType.BASIC_ACCOUNT_CREATED);
+        assertThat(event.memberId()).isEqualTo(1L);
+        assertThat(event.userId()).isEqualTo("user01");
+        assertThat(event.contestId()).isEqualTo(0L);
+        assertThat(event.accountId()).isEqualTo(1001L);
+        assertThat(event.initialCash()).isEqualTo(10_000_000L);
+        assertThat(event.availableCash()).isEqualTo(10_000_000L);
     }
 
     @Test
@@ -90,7 +108,7 @@ class AccountCreateServiceTest {
             return account;
         });
 
-        AccountResponse response = accountCreateService.createAccount(new AccountCreateRequest(1L, 10L));
+        AccountResponse response = accountCreateService.createAccount(new AccountCreateRequest(1L, "user01", 10L));
 
         assertThat(response.accountId()).isEqualTo(2001L);
         assertThat(response.accountType()).isEqualTo("CONTEST");
@@ -99,19 +117,25 @@ class AccountCreateServiceTest {
         ArgumentCaptor<AccountBalance> balanceCaptor = ArgumentCaptor.forClass(AccountBalance.class);
         verify(accountBalanceRepository).save(balanceCaptor.capture());
         assertThat(balanceCaptor.getValue().getCashBalance()).isEqualTo(5_000_000L);
+
+        ArgumentCaptor<AccountCreatedEvent> eventCaptor = ArgumentCaptor.forClass(AccountCreatedEvent.class);
+        verify(accountCreatedEventPublisher).publish(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().eventType()).isEqualTo(AccountEventType.CONTEST_ACCOUNT_CREATED);
+        assertThat(eventCaptor.getValue().initialCash()).isEqualTo(5_000_000L);
     }
 
     @Test
     void createAccountThrowsWhenMemberContestAccountAlreadyExists() {
         given(accountRepository.existsByMemberIdAndContestId(1L, 0L)).willReturn(true);
 
-        assertThatThrownBy(() -> accountCreateService.createAccount(new AccountCreateRequest(1L, 0L)))
+        assertThatThrownBy(() -> accountCreateService.createAccount(new AccountCreateRequest(1L, "user01", 0L)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.ACCOUNT_ALREADY_EXISTS);
 
         verify(accountRepository, never()).save(any(Account.class));
         verify(accountBalanceRepository, never()).save(any(AccountBalance.class));
+        verify(accountCreatedEventPublisher, never()).publish(any(AccountCreatedEvent.class));
     }
 
     @Test
@@ -119,7 +143,7 @@ class AccountCreateServiceTest {
         given(accountRepository.existsByMemberIdAndContestId(1L, 10L)).willReturn(false);
         given(contestRepository.findById(10L)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> accountCreateService.createAccount(new AccountCreateRequest(1L, 10L)))
+        assertThatThrownBy(() -> accountCreateService.createAccount(new AccountCreateRequest(1L, "user01", 10L)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.CONTEST_NOT_FOUND);
@@ -131,7 +155,7 @@ class AccountCreateServiceTest {
         given(accountRepository.existsByMemberIdAndContestId(1L, 10L)).willReturn(false);
         given(contestRepository.findById(10L)).willReturn(Optional.of(contest));
 
-        assertThatThrownBy(() -> accountCreateService.createAccount(new AccountCreateRequest(1L, 10L)))
+        assertThatThrownBy(() -> accountCreateService.createAccount(new AccountCreateRequest(1L, "user01", 10L)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.CONTEST_NOT_JOINABLE);
