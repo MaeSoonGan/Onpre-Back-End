@@ -53,6 +53,23 @@ public class AccountBalance {
     protected AccountBalance() {
     }
 
+    public static AccountBalance initialize(Long accountId, Long initialCash, LocalDateTime initializedAt) {
+        AccountBalance accountBalance = new AccountBalance();
+        accountBalance.accountId = accountId;
+        accountBalance.cashBalance = initialCash;
+        accountBalance.marginUsed = 0L;
+        accountBalance.availableCash = initialCash;
+        accountBalance.stockEvaluationAmount = 0L;
+        accountBalance.totalAsset = initialCash;
+        accountBalance.realizedPnl = 0L;
+        accountBalance.unrealizedPnl = 0L;
+        accountBalance.profitAmount = 0L;
+        accountBalance.profitRate = BigDecimal.ZERO;
+        accountBalance.version = 0L;
+        accountBalance.updatedAt = initializedAt;
+        return accountBalance;
+    }
+
     public void deposit(Long amount, LocalDateTime processedAt) {
         this.cashBalance += amount;
         this.availableCash += amount;

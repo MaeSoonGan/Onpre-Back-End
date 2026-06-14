@@ -4,6 +4,9 @@ public enum ErrorCode {
 
     ACCOUNT_NOT_FOUND(404, "ACCOUNT_NOT_FOUND", "Account not found."),
     ACCOUNT_BALANCE_NOT_FOUND(404, "ACCOUNT_BALANCE_NOT_FOUND", "Account balance not found."),
+    ACCOUNT_ALREADY_EXISTS(409, "ACCOUNT_ALREADY_EXISTS", "Account already exists."),
+    CONTEST_NOT_FOUND(404, "CONTEST_NOT_FOUND", "Contest not found."),
+    CONTEST_NOT_JOINABLE(400, "CONTEST_NOT_JOINABLE", "Contest is not joinable."),
     ORDER_NOT_FOUND(404, "ORDER_NOT_FOUND", "Order not found."),
     HOLDING_NOT_FOUND(404, "HOLDING_NOT_FOUND", "Holding not found."),
     INSUFFICIENT_HOLDING_QUANTITY(400, "INSUFFICIENT_HOLDING_QUANTITY", "Insufficient holding quantity."),
