@@ -63,6 +63,10 @@ contest:
     consumer:
       group-id: ${CONTEST_KAFKA_CONSUMER_GROUP_ID:onprem-contest-sync}
 
+account:
+  kafka:
+    topic: ${ACCOUNT_EVENT_TOPIC:account.event}
+
 ledger:
   account:
     basic-initial-cash: ${LEDGER_BASIC_ACCOUNT_INITIAL_CASH:10000000}

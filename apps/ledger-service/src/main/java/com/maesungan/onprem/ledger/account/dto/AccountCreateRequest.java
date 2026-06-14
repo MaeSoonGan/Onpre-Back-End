@@ -7,6 +7,8 @@ public record AccountCreateRequest(
         @NotNull
         Long memberId,
 
+        String userId,
+
         @NotNull
         @Min(0)
         Long contestId
