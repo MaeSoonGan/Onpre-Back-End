@@ -2,6 +2,9 @@ package com.maesungan.onprem.execution.order.service;
 
 import com.maesungan.onprem.event.order.ModifyType;
 import com.maesungan.onprem.event.order.OrderCancelEvent;
+import com.maesungan.onprem.event.order.OrderCancelResultEvent;
+import com.maesungan.onprem.event.order.OrderCancelResultStatus;
+import com.maesungan.onprem.event.order.OrderCancelResultType;
 import com.maesungan.onprem.event.order.OrderModifyEvent;
 import com.maesungan.onprem.event.order.OrderRequestEvent;
 import com.maesungan.onprem.execution.execution.service.OrderExecutionService;
@@ -10,9 +13,12 @@ import com.maesungan.onprem.execution.order.domain.OrderEntity;
 import com.maesungan.onprem.execution.order.domain.OrderStatus;
 import com.maesungan.onprem.execution.order.domain.OrderType;
 import com.maesungan.onprem.execution.order.domain.PriceType;
+import com.maesungan.onprem.execution.order.messaging.OrderCancelResultPublisher;
 import com.maesungan.onprem.execution.order.repository.OrderRepository;
+import com.maesungan.onprem.execution.reference.domain.AccountBalanceReferenceEntity;
 import com.maesungan.onprem.execution.reference.domain.AccountReferenceEntity;
 import com.maesungan.onprem.execution.reference.domain.StockReferenceEntity;
+import com.maesungan.onprem.execution.reference.repository.AccountBalanceReferenceRepository;
 import com.maesungan.onprem.execution.reference.repository.AccountReferenceRepository;
 import com.maesungan.onprem.execution.reference.repository.StockReferenceRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,12 +44,17 @@ class OrderEventProcessingServiceTest {
     private final StockReferenceRepository stockReferenceRepository = mock(StockReferenceRepository.class);
     private final OrderExecutionService orderExecutionService = mock(OrderExecutionService.class);
     private final MarketTimeService marketTimeService = mock(MarketTimeService.class);
+    private final AccountBalanceReferenceRepository accountBalanceReferenceRepository =
+            mock(AccountBalanceReferenceRepository.class);
+    private final OrderCancelResultPublisher orderCancelResultPublisher = mock(OrderCancelResultPublisher.class);
     private final OrderEventProcessingService orderEventProcessingService = new OrderEventProcessingService(
             orderRepository,
             accountReferenceRepository,
             stockReferenceRepository,
             orderExecutionService,
-            marketTimeService
+            marketTimeService,
+            accountBalanceReferenceRepository,
+            orderCancelResultPublisher
     );
 
     @BeforeEach
@@ -314,6 +325,8 @@ class OrderEventProcessingServiceTest {
                 1001L,
                 LocalDateTime.of(2026, 5, 28, 10, 25, 0));
         when(orderRepository.findByOrderIdAndAccountIdForUpdate(5001L, 1001L)).thenReturn(Optional.of(order));
+        when(accountBalanceReferenceRepository.findById(1001L))
+                .thenReturn(Optional.of(new AccountBalanceReferenceEntity(1001L, 9_000_000L, 9_000_000L)));
 
         orderEventProcessingService.processOrderCancel(event);
 
@@ -323,6 +336,27 @@ class OrderEventProcessingServiceTest {
         assertThat(order.getCanceledAt()).isEqualTo(event.requestedAt());
         assertThat(order.getUpdatedAt()).isEqualTo(event.requestedAt());
         verify(orderRepository).save(order);
+
+        ArgumentCaptor<OrderCancelResultEvent> eventCaptor = ArgumentCaptor.forClass(OrderCancelResultEvent.class);
+        verify(orderCancelResultPublisher).publish(eventCaptor.capture());
+        OrderCancelResultEvent publishedEvent = eventCaptor.getValue();
+        assertThat(publishedEvent.eventType()).isEqualTo(OrderCancelResultType.ORDER_CANCEL_CONFIRMED);
+        assertThat(publishedEvent.eventId()).isEqualTo("order-cancel-confirmed:5001");
+        assertThat(publishedEvent.orderId()).isEqualTo(5001L);
+        assertThat(publishedEvent.accountId()).isEqualTo(1001L);
+        assertThat(publishedEvent.stockCode()).isEqualTo("005930");
+        assertThat(publishedEvent.side()).isEqualTo(com.maesungan.onprem.event.order.OrderType.BUY);
+        assertThat(publishedEvent.orderType()).isEqualTo(com.maesungan.onprem.event.order.PriceType.LIMIT);
+        assertThat(publishedEvent.orderPrice()).isEqualTo(72000L);
+        assertThat(publishedEvent.orderQuantity()).isEqualTo(10L);
+        assertThat(publishedEvent.remainingQuantity()).isZero();
+        assertThat(publishedEvent.canceledQuantity()).isEqualTo(10L);
+        assertThat(publishedEvent.releasedAmount()).isEqualTo(720000L);
+        assertThat(publishedEvent.updatedDeposit()).isEqualTo(9_000_000L);
+        assertThat(publishedEvent.updatedAvailableBalance()).isEqualTo(9_720_000L);
+        assertThat(publishedEvent.status()).isEqualTo(OrderCancelResultStatus.CANCELED);
+        assertThat(publishedEvent.reason()).isNull();
+        assertThat(publishedEvent.confirmedAt()).isEqualTo(event.requestedAt());
     }
 
     @Test
@@ -333,6 +367,8 @@ class OrderEventProcessingServiceTest {
                 1001L,
                 LocalDateTime.of(2026, 5, 28, 10, 25, 0));
         when(orderRepository.findByOrderIdAndAccountIdForUpdate(5001L, 1001L)).thenReturn(Optional.of(order));
+        when(accountBalanceReferenceRepository.findById(1001L))
+                .thenReturn(Optional.of(new AccountBalanceReferenceEntity(1001L, 9_000_000L, 9_000_000L)));
 
         orderEventProcessingService.processOrderCancel(event);
 
@@ -341,6 +377,14 @@ class OrderEventProcessingServiceTest {
         assertThat(order.getRemainingQuantity()).isZero();
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PARTIALLY_CANCELED);
         verify(orderRepository).save(order);
+
+        ArgumentCaptor<OrderCancelResultEvent> eventCaptor = ArgumentCaptor.forClass(OrderCancelResultEvent.class);
+        verify(orderCancelResultPublisher).publish(eventCaptor.capture());
+        OrderCancelResultEvent publishedEvent = eventCaptor.getValue();
+        assertThat(publishedEvent.remainingQuantity()).isZero();
+        assertThat(publishedEvent.canceledQuantity()).isEqualTo(5L);
+        assertThat(publishedEvent.releasedAmount()).isEqualTo(360000L);
+        assertThat(publishedEvent.updatedAvailableBalance()).isEqualTo(9_360_000L);
     }
 
     @Test
@@ -357,6 +401,7 @@ class OrderEventProcessingServiceTest {
                 .hasMessageContaining("terminal order");
 
         verify(orderRepository, never()).save(any());
+        verifyNoInteractions(accountBalanceReferenceRepository, orderCancelResultPublisher);
     }
 
     private OrderRequestEvent orderRequestEvent() {
