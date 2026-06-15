@@ -1,6 +1,9 @@
 package com.maesungan.onprem.execution.order.service;
 
 import com.maesungan.onprem.event.order.OrderCancelEvent;
+import com.maesungan.onprem.event.order.OrderCancelResultEvent;
+import com.maesungan.onprem.event.order.OrderCancelResultStatus;
+import com.maesungan.onprem.event.order.OrderCancelResultType;
 import com.maesungan.onprem.event.order.OrderModifyEvent;
 import com.maesungan.onprem.event.order.OrderRequestEvent;
 import com.maesungan.onprem.execution.execution.service.OrderExecutionService;
@@ -8,8 +11,11 @@ import com.maesungan.onprem.execution.market.MarketTimeService;
 import com.maesungan.onprem.execution.order.domain.OrderEntity;
 import com.maesungan.onprem.execution.order.domain.OrderType;
 import com.maesungan.onprem.execution.order.domain.PriceType;
+import com.maesungan.onprem.execution.order.messaging.OrderCancelResultPublisher;
 import com.maesungan.onprem.execution.order.repository.OrderRepository;
+import com.maesungan.onprem.execution.reference.domain.AccountBalanceReferenceEntity;
 import com.maesungan.onprem.execution.reference.domain.AccountReferenceEntity;
+import com.maesungan.onprem.execution.reference.repository.AccountBalanceReferenceRepository;
 import com.maesungan.onprem.execution.reference.domain.StockReferenceEntity;
 import com.maesungan.onprem.execution.reference.repository.AccountReferenceRepository;
 import com.maesungan.onprem.execution.reference.repository.StockReferenceRepository;
@@ -32,19 +38,25 @@ public class OrderEventProcessingService {
     private final StockReferenceRepository stockReferenceRepository;
     private final OrderExecutionService orderExecutionService;
     private final MarketTimeService marketTimeService;
+    private final AccountBalanceReferenceRepository accountBalanceReferenceRepository;
+    private final OrderCancelResultPublisher orderCancelResultPublisher;
 
     public OrderEventProcessingService(
             OrderRepository orderRepository,
             AccountReferenceRepository accountReferenceRepository,
             StockReferenceRepository stockReferenceRepository,
             OrderExecutionService orderExecutionService,
-            MarketTimeService marketTimeService
+            MarketTimeService marketTimeService,
+            AccountBalanceReferenceRepository accountBalanceReferenceRepository,
+            OrderCancelResultPublisher orderCancelResultPublisher
     ) {
         this.orderRepository = orderRepository;
         this.accountReferenceRepository = accountReferenceRepository;
         this.stockReferenceRepository = stockReferenceRepository;
         this.orderExecutionService = orderExecutionService;
         this.marketTimeService = marketTimeService;
+        this.accountBalanceReferenceRepository = accountBalanceReferenceRepository;
+        this.orderCancelResultPublisher = orderCancelResultPublisher;
     }
 
     public void processOrderRequest(OrderRequestEvent event) {
@@ -128,14 +140,53 @@ public class OrderEventProcessingService {
         validateOrderCancel(event);
 
         OrderEntity order = getOrderForUpdate(event.orderId(), event.accountId());
+        Long canceledQuantity = order.getRemainingQuantity();
         order.cancel(event.requestedAt());
         orderRepository.save(order);
+        orderCancelResultPublisher.publish(toOrderCancelConfirmedEvent(order, canceledQuantity));
 
         log.info(
                 "Canceled order event. orderId={}, accountId={}",
                 event.orderId(),
                 event.accountId()
         );
+    }
+
+    private OrderCancelResultEvent toOrderCancelConfirmedEvent(OrderEntity order, Long canceledQuantity) {
+        Long releasedAmount = calculateReleasedAmount(order, canceledQuantity);
+        AccountBalanceReferenceEntity accountBalance = accountBalanceReferenceRepository.findById(order.getAccountId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Account balance not found. accountId=" + order.getAccountId()));
+        Long updatedDeposit = accountBalance.getCashBalance();
+        Long updatedAvailableBalance = accountBalance.getAvailableCash() + releasedAmount;
+
+        return new OrderCancelResultEvent(
+                OrderCancelResultType.ORDER_CANCEL_CONFIRMED,
+                "order-cancel-confirmed:" + order.getOrderId(),
+                order.getOrderId(),
+                order.getAccountId(),
+                order.getStockCode(),
+                order.getStockName(),
+                toEventOrderType(order.getOrderType()),
+                toEventPriceType(order.getPriceType()),
+                order.getOrderPrice(),
+                order.getOrderQuantity(),
+                order.getRemainingQuantity(),
+                canceledQuantity,
+                releasedAmount,
+                updatedDeposit,
+                updatedAvailableBalance,
+                OrderCancelResultStatus.CANCELED,
+                null,
+                order.getCanceledAt()
+        );
+    }
+
+    private Long calculateReleasedAmount(OrderEntity order, Long canceledQuantity) {
+        if (order.getOrderType() != OrderType.BUY || order.getPriceType() != PriceType.LIMIT || order.getOrderPrice() == null) {
+            return 0L;
+        }
+        return order.getOrderPrice() * canceledQuantity;
     }
 
     private void validateOrderRequest(OrderRequestEvent event) {
@@ -187,6 +238,14 @@ public class OrderEventProcessingService {
 
     private PriceType toDomainPriceType(com.maesungan.onprem.event.order.PriceType priceType) {
         return PriceType.valueOf(priceType.name());
+    }
+
+    private com.maesungan.onprem.event.order.OrderType toEventOrderType(OrderType orderType) {
+        return com.maesungan.onprem.event.order.OrderType.valueOf(orderType.name());
+    }
+
+    private com.maesungan.onprem.event.order.PriceType toEventPriceType(PriceType priceType) {
+        return com.maesungan.onprem.event.order.PriceType.valueOf(priceType.name());
     }
 
     private void requireNotNull(Object value, String fieldName) {

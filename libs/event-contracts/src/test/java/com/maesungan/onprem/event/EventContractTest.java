@@ -11,6 +11,9 @@ import com.maesungan.onprem.event.contest.participation.ContestParticipationEven
 import com.maesungan.onprem.event.contest.participation.ContestParticipationStatus;
 import com.maesungan.onprem.event.order.ModifyType;
 import com.maesungan.onprem.event.order.OrderCancelEvent;
+import com.maesungan.onprem.event.order.OrderCancelResultEvent;
+import com.maesungan.onprem.event.order.OrderCancelResultStatus;
+import com.maesungan.onprem.event.order.OrderCancelResultType;
 import com.maesungan.onprem.event.order.OrderModifyEvent;
 import com.maesungan.onprem.event.order.OrderRequestEvent;
 import com.maesungan.onprem.event.order.OrderStatus;
@@ -31,6 +34,7 @@ class EventContractTest {
         assertThat(KafkaTopics.ORDER_REQUEST).isEqualTo("order.request");
         assertThat(KafkaTopics.ORDER_MODIFY).isEqualTo("order.modify");
         assertThat(KafkaTopics.ORDER_CANCEL).isEqualTo("order.cancel");
+        assertThat(KafkaTopics.ORDER_CANCEL_RESULT).isEqualTo("order.cancel.result");
         assertThat(KafkaTopics.EXECUTION_RESULT).isEqualTo("execution.result");
         assertThat(KafkaTopics.CONTEST_EVENT).isEqualTo("contest.event");
         assertThat(KafkaTopics.ACCOUNT_EVENT).isEqualTo("account.event");
@@ -84,6 +88,36 @@ class EventContractTest {
                 "orderId",
                 "accountId",
                 "requestedAt");
+    }
+
+    @Test
+    void orderCancelResultFieldsMatchContract() {
+        assertRecordFields(OrderCancelResultEvent.class,
+                "eventType",
+                "eventId",
+                "orderId",
+                "accountId",
+                "stockCode",
+                "stockName",
+                "side",
+                "orderType",
+                "orderPrice",
+                "orderQuantity",
+                "remainingQuantity",
+                "canceledQuantity",
+                "releasedAmount",
+                "updatedDeposit",
+                "updatedAvailableBalance",
+                "status",
+                "reason",
+                "confirmedAt");
+
+        assertThat(OrderCancelResultType.values()).containsExactly(
+                OrderCancelResultType.ORDER_CANCEL_CONFIRMED,
+                OrderCancelResultType.ORDER_CANCEL_REJECTED);
+        assertThat(OrderCancelResultStatus.values()).containsExactly(
+                OrderCancelResultStatus.CANCELED,
+                OrderCancelResultStatus.CANCEL_REJECTED);
     }
 
     @Test
