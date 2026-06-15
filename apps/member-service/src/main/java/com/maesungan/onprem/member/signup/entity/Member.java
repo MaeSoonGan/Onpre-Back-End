@@ -40,7 +40,7 @@ public class Member {
     @Column(name = "status", nullable = false, length = 20)
     private MemberStatus status;
 
-    @Column(name = "login_fail_count", nullable = false)
+    @Column(name = "failed_login_count", nullable = false)
     private int loginFailCount;
 
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
