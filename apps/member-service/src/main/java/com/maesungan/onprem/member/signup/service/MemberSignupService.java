@@ -224,11 +224,19 @@ public class MemberSignupService {
         }
 
         Member member = memberOptional.get();
-        String failureReason = validateActiveMemberAndPassword(member, command.password());
-        if (failureReason != null) {
-            return CommandResult.failed(failureReason, memberIdentityPayload(member));
+        if (!member.isActive()) {
+            return CommandResult.failed(ErrorCode.INACTIVE_MEMBER.getCode(), memberIdentityPayload(member));
+        }
+        if (!passwordEncoder.matches(command.password(), member.getPasswordHash())) {
+            boolean suspended = member.recordLoginFailure();
+            String reason = suspended
+                    ? ErrorCode.MEMBER_SUSPENDED.getCode()
+                    : ErrorCode.INVALID_MEMBER_PASSWORD.getCode();
+            return CommandResult.failed(reason, memberIdentityPayload(member,
+                    "failedLoginCount", member.getFailedLoginCount()));
         }
 
+        member.resetFailedLoginCount();
         return CommandResult.success(member, memberPayload(member));
     }
 

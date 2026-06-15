@@ -21,6 +21,7 @@ public enum ErrorCode {
     MEMBER_NOT_FOUND(404, "MEMBER_NOT_FOUND", "Member not found."),
     INVALID_MEMBER_PASSWORD(401, "INVALID_MEMBER_PASSWORD", "Member password does not match."),
     INACTIVE_MEMBER(403, "INACTIVE_MEMBER", "Member is not active."),
+    MEMBER_SUSPENDED(403, "MEMBER_SUSPENDED", "Member account is suspended due to too many failed login attempts."),
     INVALID_MEMBER_UPDATE(400, "INVALID_MEMBER_UPDATE", "At least one member field must be provided."),
     EOD_BATCH_ALREADY_RUNNING(409, "EOD_BATCH_ALREADY_RUNNING", "EOD batch is already running."),
     UNAUTHORIZED(401, "UNAUTHORIZED", "Authentication failed."),

@@ -19,6 +19,7 @@ import com.maesungan.onprem.member.signup.client.LedgerAccountClient;
 import com.maesungan.onprem.member.signup.entity.Member;
 import com.maesungan.onprem.member.signup.entity.MemberCommandRequestEntity;
 import com.maesungan.onprem.member.signup.entity.MemberCommandType;
+import com.maesungan.onprem.member.signup.entity.MemberStatus;
 import com.maesungan.onprem.member.signup.event.MemberCommandResultPublisher;
 import com.maesungan.onprem.member.signup.repository.MemberCommandRequestRepository;
 import com.maesungan.onprem.member.signup.repository.MemberRepository;
@@ -142,6 +143,65 @@ class MemberSignupServiceTest {
         verify(commandResultPublisher).publish(eventCaptor.capture());
         assertThat(eventCaptor.getValue().eventType()).isEqualTo(MemberCommandResultType.LOGIN_VERIFY_RESULT);
         assertThat(eventCaptor.getValue().payload()).containsEntry("loginId", "user01");
+    }
+
+    @Test
+    void loginVerifyIncrementsFailedCountWhenPasswordDoesNotMatch() {
+        Member member = member(100L, "user01", "user@example.com", "encoded-password", "nick", "01012345678");
+        given(commandRequestRepository.findByRequestId("login-1")).willReturn(Optional.empty());
+        given(commandRequestRepository.save(any(MemberCommandRequestEntity.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+        given(memberRepository.findByLoginId("user01")).willReturn(Optional.of(member));
+        given(passwordEncoder.matches("wrong-password", "encoded-password")).willReturn(false);
+
+        MemberCommandResponse response = memberSignupService.verifyLogin(
+                new MemberLoginVerifyRequest("login-1", "user01", null, "wrong-password")
+        );
+
+        assertThat(response.status()).isEqualTo(MemberCommandResultStatus.FAILED);
+        assertThat(response.reason()).isEqualTo(ErrorCode.INVALID_MEMBER_PASSWORD.getCode());
+        assertThat(member.getFailedLoginCount()).isEqualTo(1);
+        assertThat(member.isActive()).isTrue();
+        verify(commandResultPublisher, never()).publish(any(MemberCommandResultEvent.class));
+    }
+
+    @Test
+    void loginVerifySuspendsMemberWhenFailedCountReachesThreshold() {
+        Member member = member(100L, "user01", "user@example.com", "encoded-password", "nick", "01012345678");
+        ReflectionTestUtils.setField(member, "failedLoginCount", Member.MAX_FAILED_LOGIN_ATTEMPTS - 1);
+        given(commandRequestRepository.findByRequestId("login-1")).willReturn(Optional.empty());
+        given(commandRequestRepository.save(any(MemberCommandRequestEntity.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+        given(memberRepository.findByLoginId("user01")).willReturn(Optional.of(member));
+        given(passwordEncoder.matches("wrong-password", "encoded-password")).willReturn(false);
+
+        MemberCommandResponse response = memberSignupService.verifyLogin(
+                new MemberLoginVerifyRequest("login-1", "user01", null, "wrong-password")
+        );
+
+        assertThat(response.status()).isEqualTo(MemberCommandResultStatus.FAILED);
+        assertThat(response.reason()).isEqualTo(ErrorCode.MEMBER_SUSPENDED.getCode());
+        assertThat(member.getFailedLoginCount()).isEqualTo(Member.MAX_FAILED_LOGIN_ATTEMPTS);
+        assertThat(member.getStatus()).isEqualTo(MemberStatus.SUSPENDED);
+        assertThat(member.isActive()).isFalse();
+    }
+
+    @Test
+    void loginVerifyResetsFailedCountWhenPasswordMatches() {
+        Member member = member(100L, "user01", "user@example.com", "encoded-password", "nick", "01012345678");
+        ReflectionTestUtils.setField(member, "failedLoginCount", 3);
+        given(commandRequestRepository.findByRequestId("login-1")).willReturn(Optional.empty());
+        given(commandRequestRepository.save(any(MemberCommandRequestEntity.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+        given(memberRepository.findByLoginId("user01")).willReturn(Optional.of(member));
+        given(passwordEncoder.matches("password123", "encoded-password")).willReturn(true);
+
+        MemberCommandResponse response = memberSignupService.verifyLogin(
+                new MemberLoginVerifyRequest("login-1", "user01", null, "password123")
+        );
+
+        assertThat(response.status()).isEqualTo(MemberCommandResultStatus.SUCCESS);
+        assertThat(member.getFailedLoginCount()).isZero();
     }
 
     @Test
