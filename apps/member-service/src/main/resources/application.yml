@@ -32,6 +32,18 @@ spring:
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
         spring.json.add.type.headers: false
+    consumer:
+      group-id: ${MEMBER_KAFKA_CONSUMER_GROUP_ID:onprem-member-security-command}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: ${MEMBER_KAFKA_AUTO_OFFSET_RESET:earliest}
+
+member:
+  security:
+    command:
+      topic: ${MEMBER_SECURITY_COMMAND_TOPIC:member.security.command}
+      consumer:
+        group-id: ${MEMBER_SECURITY_COMMAND_CONSUMER_GROUP_ID:onprem-member-security-command}
 
 service:
   auth:
