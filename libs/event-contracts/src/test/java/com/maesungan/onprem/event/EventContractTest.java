@@ -9,6 +9,11 @@ import com.maesungan.onprem.event.contest.ContestEventType;
 import com.maesungan.onprem.event.contest.participation.ContestParticipationEvent;
 import com.maesungan.onprem.event.contest.participation.ContestParticipationEventType;
 import com.maesungan.onprem.event.contest.participation.ContestParticipationStatus;
+import com.maesungan.onprem.event.member.MemberSecurityAction;
+import com.maesungan.onprem.event.member.MemberSecurityCommand;
+import com.maesungan.onprem.event.member.MemberSecurityEvent;
+import com.maesungan.onprem.event.member.MemberSecurityEventType;
+import com.maesungan.onprem.event.member.MemberSecurityStatus;
 import com.maesungan.onprem.event.order.ModifyType;
 import com.maesungan.onprem.event.order.OrderCancelEvent;
 import com.maesungan.onprem.event.order.OrderCancelResultEvent;
@@ -39,6 +44,46 @@ class EventContractTest {
         assertThat(KafkaTopics.CONTEST_EVENT).isEqualTo("contest.event");
         assertThat(KafkaTopics.ACCOUNT_EVENT).isEqualTo("account.event");
         assertThat(KafkaTopics.CONTEST_PARTICIPATION_EVENT).isEqualTo("contest.participation.event");
+        assertThat(KafkaTopics.MEMBER_SECURITY_EVENT).isEqualTo("member.security.event");
+        assertThat(KafkaTopics.MEMBER_SECURITY_COMMAND).isEqualTo("member.security.command");
+    }
+
+    @Test
+    void memberSecurityEventFieldsMatchContract() {
+        assertRecordFields(MemberSecurityEvent.class,
+                "eventId",
+                "eventType",
+                "memberId",
+                "loginId",
+                "status",
+                "loginFailCount",
+                "commandId",
+                "reason",
+                "occurredAt");
+
+        assertThat(MemberSecurityEventType.values()).containsExactly(
+                MemberSecurityEventType.LOGIN_AUTO_SUSPENDED,
+                MemberSecurityEventType.ADMIN_SUSPENDED,
+                MemberSecurityEventType.LOCK_RELEASED,
+                MemberSecurityEventType.COMMAND_REJECTED);
+        assertThat(MemberSecurityStatus.values()).containsExactly(
+                MemberSecurityStatus.ACTIVE,
+                MemberSecurityStatus.SUSPENDED);
+    }
+
+    @Test
+    void memberSecurityCommandFieldsMatchContract() {
+        assertRecordFields(MemberSecurityCommand.class,
+                "commandId",
+                "action",
+                "memberId",
+                "operator",
+                "reason",
+                "requestedAt");
+
+        assertThat(MemberSecurityAction.values()).containsExactly(
+                MemberSecurityAction.SUSPEND,
+                MemberSecurityAction.RELEASE);
     }
 
     @Test
