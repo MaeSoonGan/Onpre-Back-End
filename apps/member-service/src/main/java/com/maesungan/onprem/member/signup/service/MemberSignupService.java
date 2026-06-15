@@ -4,6 +4,10 @@ import com.maesungan.onprem.common.exception.ErrorCode;
 import com.maesungan.onprem.event.member.MemberCommandResultEvent;
 import com.maesungan.onprem.event.member.MemberCommandResultStatus;
 import com.maesungan.onprem.event.member.MemberCommandResultType;
+import com.maesungan.onprem.event.member.MemberSecurityEvent;
+import com.maesungan.onprem.event.member.MemberSecurityEventType;
+import com.maesungan.onprem.event.member.MemberSecurityStatus;
+import com.maesungan.onprem.member.security.event.MemberSecurityEventPublisher;
 import com.maesungan.onprem.member.signup.dto.MemberCommandResponse;
 import com.maesungan.onprem.member.signup.dto.MemberDeleteRequest;
 import com.maesungan.onprem.member.signup.dto.MemberLoginIdFindRequest;
@@ -21,6 +25,9 @@ import com.maesungan.onprem.member.signup.event.MemberCommandResultPublisher;
 import com.maesungan.onprem.member.signup.repository.MemberCommandRequestRepository;
 import com.maesungan.onprem.member.signup.repository.MemberRepository;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.UUID;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -44,19 +51,22 @@ public class MemberSignupService {
     private final PasswordEncoder passwordEncoder;
     private final MemberCommandResultPublisher commandResultPublisher;
     private final LedgerAccountClient ledgerAccountClient;
+    private final MemberSecurityEventPublisher securityEventPublisher;
 
     public MemberSignupService(
             MemberRepository memberRepository,
             MemberCommandRequestRepository commandRequestRepository,
             PasswordEncoder passwordEncoder,
             MemberCommandResultPublisher commandResultPublisher,
-            LedgerAccountClient ledgerAccountClient
+            LedgerAccountClient ledgerAccountClient,
+            MemberSecurityEventPublisher securityEventPublisher
     ) {
         this.memberRepository = memberRepository;
         this.commandRequestRepository = commandRequestRepository;
         this.passwordEncoder = passwordEncoder;
         this.commandResultPublisher = commandResultPublisher;
         this.ledgerAccountClient = ledgerAccountClient;
+        this.securityEventPublisher = securityEventPublisher;
     }
 
     @Transactional
@@ -229,14 +239,17 @@ public class MemberSignupService {
         }
         if (!passwordEncoder.matches(command.password(), member.getPasswordHash())) {
             boolean suspended = member.recordLoginFailure();
+            if (suspended) {
+                publishSecurityEventAfterCommit(autoSuspendEvent(member));
+            }
             String reason = suspended
                     ? ErrorCode.MEMBER_SUSPENDED.getCode()
                     : ErrorCode.INVALID_MEMBER_PASSWORD.getCode();
             return CommandResult.failed(reason, memberIdentityPayload(member,
-                    "failedLoginCount", member.getFailedLoginCount()));
+                    "loginFailCount", member.getLoginFailCount()));
         }
 
-        member.resetFailedLoginCount();
+        member.resetLoginFailCount();
         return CommandResult.success(member, memberPayload(member));
     }
 
@@ -399,6 +412,8 @@ public class MemberSignupService {
             case PASSWORD_RESET -> MemberCommandResultType.PASSWORD_RESET_RESULT;
             case MEMBER_DELETE -> MemberCommandResultType.MEMBER_DELETE_RESULT;
             case MEMBER_UPDATE -> MemberCommandResultType.MEMBER_UPDATE_RESULT;
+            case ADMIN_SUSPEND, LOGIN_LOCK_RELEASE ->
+                    throw new IllegalStateException("Security command type does not publish a member command result event: " + commandType);
         };
     }
 
@@ -412,6 +427,34 @@ public class MemberSignupService {
             @Override
             public void afterCommit() {
                 commandResultPublisher.publish(event);
+            }
+        });
+    }
+
+    private MemberSecurityEvent autoSuspendEvent(Member member) {
+        return new MemberSecurityEvent(
+                UUID.randomUUID().toString(),
+                MemberSecurityEventType.LOGIN_AUTO_SUSPENDED,
+                member.getId(),
+                member.getLoginId(),
+                MemberSecurityStatus.SUSPENDED,
+                member.getLoginFailCount(),
+                null,
+                ErrorCode.MEMBER_SUSPENDED.getCode(),
+                OffsetDateTime.now(ZoneId.of("Asia/Seoul"))
+        );
+    }
+
+    private void publishSecurityEventAfterCommit(MemberSecurityEvent event) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            securityEventPublisher.publish(event);
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                securityEventPublisher.publish(event);
             }
         });
     }

@@ -11,6 +11,9 @@ import com.maesungan.onprem.common.exception.ErrorCode;
 import com.maesungan.onprem.event.member.MemberCommandResultEvent;
 import com.maesungan.onprem.event.member.MemberCommandResultStatus;
 import com.maesungan.onprem.event.member.MemberCommandResultType;
+import com.maesungan.onprem.event.member.MemberSecurityEvent;
+import com.maesungan.onprem.event.member.MemberSecurityEventType;
+import com.maesungan.onprem.member.security.event.MemberSecurityEventPublisher;
 import com.maesungan.onprem.member.signup.dto.MemberCommandResponse;
 import com.maesungan.onprem.member.signup.dto.MemberLoginVerifyRequest;
 import com.maesungan.onprem.member.signup.dto.MemberSignupRequest;
@@ -53,6 +56,9 @@ class MemberSignupServiceTest {
     @Mock
     private LedgerAccountClient ledgerAccountClient;
 
+    @Mock
+    private MemberSecurityEventPublisher securityEventPublisher;
+
     private MemberSignupService memberSignupService;
 
     @BeforeEach
@@ -62,12 +68,15 @@ class MemberSignupServiceTest {
                 commandRequestRepository,
                 passwordEncoder,
                 commandResultPublisher,
-                ledgerAccountClient
+                ledgerAccountClient,
+                securityEventPublisher
         );
         CompletableFuture<SendResult<String, MemberCommandResultEvent>> publishResult =
                 CompletableFuture.completedFuture(null);
         lenient().when(commandResultPublisher.publish(any(MemberCommandResultEvent.class)))
                 .thenReturn(publishResult);
+        lenient().when(securityEventPublisher.publish(any(MemberSecurityEvent.class)))
+                .thenReturn(CompletableFuture.completedFuture(null));
     }
 
     @Test
@@ -160,15 +169,16 @@ class MemberSignupServiceTest {
 
         assertThat(response.status()).isEqualTo(MemberCommandResultStatus.FAILED);
         assertThat(response.reason()).isEqualTo(ErrorCode.INVALID_MEMBER_PASSWORD.getCode());
-        assertThat(member.getFailedLoginCount()).isEqualTo(1);
+        assertThat(member.getLoginFailCount()).isEqualTo(1);
         assertThat(member.isActive()).isTrue();
         verify(commandResultPublisher, never()).publish(any(MemberCommandResultEvent.class));
+        verify(securityEventPublisher, never()).publish(any(MemberSecurityEvent.class));
     }
 
     @Test
-    void loginVerifySuspendsMemberWhenFailedCountReachesThreshold() {
+    void loginVerifySuspendsMemberAndPublishesAutoSuspendEventWhenFailedCountReachesThreshold() {
         Member member = member(100L, "user01", "user@example.com", "encoded-password", "nick", "01012345678");
-        ReflectionTestUtils.setField(member, "failedLoginCount", Member.MAX_FAILED_LOGIN_ATTEMPTS - 1);
+        ReflectionTestUtils.setField(member, "loginFailCount", Member.MAX_FAILED_LOGIN_ATTEMPTS - 1);
         given(commandRequestRepository.findByRequestId("login-1")).willReturn(Optional.empty());
         given(commandRequestRepository.save(any(MemberCommandRequestEntity.class)))
                 .willAnswer(invocation -> invocation.getArgument(0));
@@ -181,15 +191,24 @@ class MemberSignupServiceTest {
 
         assertThat(response.status()).isEqualTo(MemberCommandResultStatus.FAILED);
         assertThat(response.reason()).isEqualTo(ErrorCode.MEMBER_SUSPENDED.getCode());
-        assertThat(member.getFailedLoginCount()).isEqualTo(Member.MAX_FAILED_LOGIN_ATTEMPTS);
+        assertThat(member.getLoginFailCount()).isEqualTo(Member.MAX_FAILED_LOGIN_ATTEMPTS);
         assertThat(member.getStatus()).isEqualTo(MemberStatus.SUSPENDED);
         assertThat(member.isActive()).isFalse();
+
+        ArgumentCaptor<MemberSecurityEvent> eventCaptor = ArgumentCaptor.forClass(MemberSecurityEvent.class);
+        verify(securityEventPublisher).publish(eventCaptor.capture());
+        MemberSecurityEvent event = eventCaptor.getValue();
+        assertThat(event.eventType()).isEqualTo(MemberSecurityEventType.LOGIN_AUTO_SUSPENDED);
+        assertThat(event.memberId()).isEqualTo(100L);
+        assertThat(event.loginFailCount()).isEqualTo(Member.MAX_FAILED_LOGIN_ATTEMPTS);
+        assertThat(event.commandId()).isNull();
+        assertThat(event.occurredAt()).isNotNull();
     }
 
     @Test
     void loginVerifyResetsFailedCountWhenPasswordMatches() {
         Member member = member(100L, "user01", "user@example.com", "encoded-password", "nick", "01012345678");
-        ReflectionTestUtils.setField(member, "failedLoginCount", 3);
+        ReflectionTestUtils.setField(member, "loginFailCount", 3);
         given(commandRequestRepository.findByRequestId("login-1")).willReturn(Optional.empty());
         given(commandRequestRepository.save(any(MemberCommandRequestEntity.class)))
                 .willAnswer(invocation -> invocation.getArgument(0));
@@ -201,7 +220,7 @@ class MemberSignupServiceTest {
         );
 
         assertThat(response.status()).isEqualTo(MemberCommandResultStatus.SUCCESS);
-        assertThat(member.getFailedLoginCount()).isZero();
+        assertThat(member.getLoginFailCount()).isZero();
     }
 
     @Test

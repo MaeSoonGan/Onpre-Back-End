@@ -40,8 +40,8 @@ public class Member {
     @Column(name = "status", nullable = false, length = 20)
     private MemberStatus status;
 
-    @Column(name = "failed_login_count", nullable = false)
-    private int failedLoginCount;
+    @Column(name = "login_fail_count", nullable = false)
+    private int loginFailCount;
 
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -59,7 +59,7 @@ public class Member {
         this.nickname = nickname;
         this.phone = phone;
         this.status = MemberStatus.ACTIVE;
-        this.failedLoginCount = 0;
+        this.loginFailCount = 0;
     }
 
     public static Member create(String loginId, String email, String passwordHash, String nickname, String phone) {
@@ -90,8 +90,8 @@ public class Member {
      * @return 이번 실패로 계정이 정지 처리되었으면 {@code true}
      */
     public boolean recordLoginFailure() {
-        this.failedLoginCount++;
-        if (this.failedLoginCount >= MAX_FAILED_LOGIN_ATTEMPTS && this.status == MemberStatus.ACTIVE) {
+        this.loginFailCount++;
+        if (this.loginFailCount >= MAX_FAILED_LOGIN_ATTEMPTS && this.status == MemberStatus.ACTIVE) {
             this.status = MemberStatus.SUSPENDED;
             return true;
         }
@@ -99,16 +99,43 @@ public class Member {
     }
 
     /** 로그인 성공 시 누적 실패 횟수를 초기화한다. */
-    public void resetFailedLoginCount() {
-        this.failedLoginCount = 0;
+    public void resetLoginFailCount() {
+        this.loginFailCount = 0;
+    }
+
+    /**
+     * 관리자 수동 정지. 정지 사유 추적을 위해 {@code loginFailCount} 는 유지한다.
+     * 이미 SUSPENDED 인 경우 멱등하게 동작한다.
+     *
+     * @throws IllegalStateException 탈퇴(DELETED) 회원인 경우
+     */
+    public void suspendByAdmin() {
+        if (this.status == MemberStatus.DELETED) {
+            throw new IllegalStateException("Cannot suspend a deleted member.");
+        }
+        this.status = MemberStatus.SUSPENDED;
+    }
+
+    /**
+     * 정지 해제. 상태를 ACTIVE 로 되돌리고 누적 실패 횟수를 0 으로 초기화한다.
+     * 이미 ACTIVE 인 경우 멱등하게 동작한다.
+     *
+     * @throws IllegalStateException 탈퇴(DELETED) 회원인 경우
+     */
+    public void releaseLoginLock() {
+        if (this.status == MemberStatus.DELETED) {
+            throw new IllegalStateException("Cannot release a deleted member.");
+        }
+        this.status = MemberStatus.ACTIVE;
+        this.loginFailCount = 0;
     }
 
     public boolean isActive() {
         return this.status == MemberStatus.ACTIVE;
     }
 
-    public int getFailedLoginCount() {
-        return failedLoginCount;
+    public int getLoginFailCount() {
+        return loginFailCount;
     }
 
     public Long getId() {

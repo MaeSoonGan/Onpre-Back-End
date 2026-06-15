@@ -7,5 +7,7 @@ public enum MemberCommandType {
     PASSWORD_CHANGE,
     PASSWORD_RESET,
     MEMBER_DELETE,
-    MEMBER_UPDATE
+    MEMBER_UPDATE,
+    ADMIN_SUSPEND,
+    LOGIN_LOCK_RELEASE
 }
