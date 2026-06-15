@@ -14,6 +14,9 @@ import java.time.LocalDateTime;
 @Table(name = "members")
 public class Member {
 
+    /** 로그인 실패가 이 횟수에 도달하면 계정을 정지(SUSPENDED) 처리한다. */
+    public static final int MAX_FAILED_LOGIN_ATTEMPTS = 5;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -37,6 +40,9 @@ public class Member {
     @Column(name = "status", nullable = false, length = 20)
     private MemberStatus status;
 
+    @Column(name = "failed_login_count", nullable = false)
+    private int failedLoginCount;
+
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -53,6 +59,7 @@ public class Member {
         this.nickname = nickname;
         this.phone = phone;
         this.status = MemberStatus.ACTIVE;
+        this.failedLoginCount = 0;
     }
 
     public static Member create(String loginId, String email, String passwordHash, String nickname, String phone) {
@@ -76,8 +83,32 @@ public class Member {
         this.status = MemberStatus.DELETED;
     }
 
+    /**
+     * 로그인 실패를 기록한다. 누적 실패 횟수가 {@link #MAX_FAILED_LOGIN_ATTEMPTS} 이상이 되면
+     * 활성 계정을 정지(SUSPENDED) 처리한다.
+     *
+     * @return 이번 실패로 계정이 정지 처리되었으면 {@code true}
+     */
+    public boolean recordLoginFailure() {
+        this.failedLoginCount++;
+        if (this.failedLoginCount >= MAX_FAILED_LOGIN_ATTEMPTS && this.status == MemberStatus.ACTIVE) {
+            this.status = MemberStatus.SUSPENDED;
+            return true;
+        }
+        return false;
+    }
+
+    /** 로그인 성공 시 누적 실패 횟수를 초기화한다. */
+    public void resetFailedLoginCount() {
+        this.failedLoginCount = 0;
+    }
+
     public boolean isActive() {
         return this.status == MemberStatus.ACTIVE;
+    }
+
+    public int getFailedLoginCount() {
+        return failedLoginCount;
     }
 
     public Long getId() {
