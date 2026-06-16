@@ -1,0 +1,94 @@
+server:
+  port: ${EXECUTION_ENGINE_PORT:8081}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      area: main-server
+      service: execution-engine
+      role: spring
+
+logging:
+  file:
+    name: ${EXECUTION_LOG_FILE:/var/log/fisa/execution-engine/app.log}
+  logback:
+    rollingpolicy:
+      max-file-size: ${EXECUTION_LOG_MAX_FILE_SIZE:100MB}
+      max-history: ${EXECUTION_LOG_MAX_HISTORY:14}
+
+spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../../.env[.properties]
+
+  application:
+    name: execution-engine
+
+  datasource:
+    url: ${EXECUTION_DB_URL:jdbc:mysql://localhost:3306/onprem_ledger?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    username: ${EXECUTION_DB_USERNAME:root}
+    password: ${EXECUTION_DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    listener:
+      auto-startup: ${EXECUTION_KAFKA_LISTENER_AUTO_STARTUP:false}
+      ack-mode: record
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+    consumer:
+      group-id: ${EXECUTION_KAFKA_CONSUMER_GROUP_ID:maesoongan-group}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: earliest
+      properties:
+        spring.json.trusted.packages: com.maesungan.onprem.event.*
+        spring.json.use.type.headers: false
+
+service:
+  auth:
+    token: ${SERVICE_AUTH_TOKEN:}
+
+execution:
+  market:
+    zone-id: ${EXECUTION_MARKET_ZONE_ID:Asia/Seoul}
+    realtime:
+      enabled: ${MARKET_REALTIME_ENABLED:false}
+      base-url: ${MARKET_REALTIME_BASE_URL:}
+      connect-timeout: ${MARKET_REALTIME_CONNECT_TIMEOUT:3s}
+      read-timeout: ${MARKET_REALTIME_READ_TIMEOUT:3s}
+    order-accept-hours:
+      start: ${EXECUTION_ORDER_ACCEPT_START:08:30}
+      end: ${EXECUTION_ORDER_ACCEPT_END:15:30}
+    trading-hours:
+      start: ${EXECUTION_TRADING_START:09:00}
+      end: ${EXECUTION_TRADING_END:15:30}
+    holidays: ${EXECUTION_MARKET_HOLIDAYS:}
+  matching:
+    scheduler:
+      enabled: ${EXECUTION_MATCHING_SCHEDULER_ENABLED:false}
+      fixed-delay-ms: ${EXECUTION_MATCHING_FIXED_DELAY_MS:1000}
+  auto-cancel:
+    scheduler:
+      enabled: ${EXECUTION_AUTO_CANCEL_SCHEDULER_ENABLED:false}
+      cron: ${EXECUTION_AUTO_CANCEL_CRON:0 30 15 * * MON-FRI}

@@ -1,0 +1,84 @@
+server:
+  port: ${LEDGER_SERVICE_PORT:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      area: main-server
+      service: ledger-service
+      role: spring
+
+logging:
+  file:
+    name: ${LEDGER_LOG_FILE:/var/log/fisa/ledger-service/app.log}
+  logback:
+    rollingpolicy:
+      max-file-size: ${LEDGER_LOG_MAX_FILE_SIZE:100MB}
+      max-history: ${LEDGER_LOG_MAX_HISTORY:14}
+
+spring:
+  application:
+    name: ledger-service
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../../.env[.properties]
+      - optional:classpath:application-local.yml
+
+  datasource:
+    url: ${LEDGER_DB_URL:jdbc:mysql://10.4.110.11:3306/onprem_ledger?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    username: ${LEDGER_DB_USERNAME:}
+    password: ${LEDGER_DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:10.4.10.33:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+    consumer:
+      group-id: ${LEDGER_KAFKA_CONSUMER_GROUP_ID:maesoongan-group}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: ${LEDGER_KAFKA_AUTO_OFFSET_RESET:earliest}
+
+contest:
+  kafka:
+    topic: ${CONTEST_EVENT_TOPIC:contest.event}
+    consumer:
+      group-id: ${CONTEST_KAFKA_CONSUMER_GROUP_ID:onprem-contest-sync}
+  participation:
+    kafka:
+      topic: ${CONTEST_PARTICIPATION_EVENT_TOPIC:contest.participation.event}
+      consumer:
+        group-id: ${CONTEST_PARTICIPATION_KAFKA_CONSUMER_GROUP_ID:onprem-contest-participation-account}
+
+account:
+  kafka:
+    topic: ${ACCOUNT_EVENT_TOPIC:account.event}
+
+ledger:
+  account:
+    basic-initial-cash: ${LEDGER_BASIC_ACCOUNT_INITIAL_CASH:10000000}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs

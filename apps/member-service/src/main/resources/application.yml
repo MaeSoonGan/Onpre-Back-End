@@ -1,0 +1,61 @@
+server:
+  port: ${MEMBER_SERVICE_PORT:8083}
+
+spring:
+  config:
+    import:
+      - optional:classpath:application-local.yml
+      - optional:file:.env[.properties]
+      - optional:file:../../.env[.properties]
+
+  application:
+    name: member-service
+
+  datasource:
+    url: ${MEMBER_DB_URL:jdbc:mysql://10.4.110.11:3306/onprem_ledger?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    username: ${MEMBER_DB_USERNAME:mysql}
+    password: ${MEMBER_DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:10.4.10.33:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+    consumer:
+      group-id: ${MEMBER_KAFKA_CONSUMER_GROUP_ID:onprem-member-security-command}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: ${MEMBER_KAFKA_AUTO_OFFSET_RESET:earliest}
+
+member:
+  security:
+    command:
+      topic: ${MEMBER_SECURITY_COMMAND_TOPIC:member.security.command}
+      consumer:
+        group-id: ${MEMBER_SECURITY_COMMAND_CONSUMER_GROUP_ID:onprem-member-security-command}
+
+service:
+  auth:
+    token: ${SERVICE_AUTH_TOKEN:}
+
+ledger:
+  service:
+    base-url: ${LEDGER_SERVICE_BASE_URL:http://localhost:8082}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs

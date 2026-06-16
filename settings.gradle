@@ -1,0 +1,21 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'maesungan-platform'
+
+include 'apps:execution-engine'
+include 'apps:ledger-service'
+include 'apps:member-service'
+include 'libs:common'
+include 'libs:event-contracts'

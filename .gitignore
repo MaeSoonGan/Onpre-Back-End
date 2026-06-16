@@ -1,0 +1,50 @@
+.gradle/
+build/
+bin/
+out/
+.gradletasknamecache
+
+*.class
+*.log
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Local Spring configuration
+application-local.yml
+application-*.local.yml
+application-*.secret.yml
+application-secret.yml
+
+# Secrets and credentials
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+*.pfx
+*.jks
+*.keystore
+*secret*
+*secrets*
+*credential*
+*credentials*
+service-account*.json
+google-services.json
+firebase-adminsdk*.json
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Runtime files
+logs/
+tmp/
+temp/
